@@ -92,3 +92,7 @@ Platform Engineer вводится только при самостоятель�
 | Tester | [skill](skills/tester/SKILL.md) | [test plan](artifacts/test-plan.md), [bug](artifacts/bug.md) |
 | Reviewer | [skill](skills/reviewer/SKILL.md) | [bug](artifacts/bug.md), [DP](artifacts/dp.md) |
 | Все роли | — | [task](artifacts/task.md); общий список — [artifacts/README.md](artifacts/README.md) |
+
+## Подготовленный комплект v3.1
+
+Кандидат ролей, skills, шаблонов и схем находится в `v3.1-draft/`. Интерфейс `scripts/orchestrator.py v31` не переключает текущие правила. До явной активации Owner этот документ и процесс v3 сохраняют силу. Порядок изолированного пилота — `v3.1-draft/RUNTIME.md`.

@@ -11,3 +11,6 @@
 # Замороженные payload карты — двоичные; байты должны сохраняться без
 # преобразования переводов строк при checkout на Windows.
 *.bin binary
+
+# The versioned process kit has byte-level checksums on Windows too.
+v3.1-draft/** text eol=lf

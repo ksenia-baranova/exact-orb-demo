@@ -192,6 +192,10 @@ class Change:
 
 def load(change_id: str) -> Change:
     d = CHANGES / change_id
+    # The legacy flat parser must not silently treat a v3.1 card as v3.
+    marker = d / "change.md"
+    if marker.exists() and re.search(r'["\']?process_version["\']?\s*:\s*["\']?3\.1', marker.read_text(encoding="utf-8")):
+        raise SystemExit("v3.1 change: use the registered 'v31' interface; legacy next/fix/cancel are blocked")
     if not (d / "change.md").exists():
         raise SystemExit(f"Нет {d / 'change.md'}")
     meta, body = read_doc(d / "change.md")
@@ -810,6 +814,7 @@ def cmd_cancel(args) -> int:
 
 
 def cmd_log(args) -> int:
+    load(args.change)  # Reject v3.1 before any legacy write, including debug logs.
     path = CHANGES / args.change / "debug_log.md"
     row = (f"| {datetime.now().date()} | {args.task} | {args.agent}, {args.model} | {args.hours} | "
            f"{args.prompt_version} | {args.issue} | {args.fix} |\n")
@@ -820,6 +825,13 @@ def cmd_log(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "v31":
+        from change_orchestrator.cli import main as v31_main
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8")
+        return v31_main(argv[1:])
     ap = argparse.ArgumentParser(description="Оркестратор процесса изменения v3 (ручной режим).")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("new", help="переход 1: папка изменения и задача intake")

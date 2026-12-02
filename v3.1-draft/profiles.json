@@ -1,0 +1,489 @@
+{
+  "contract_version": "3.1",
+  "profiles": {
+    "manager-apply-decisions": {
+      "task_pairs": [
+        [
+          "manager",
+          "apply_decisions"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/change-manager/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "manager-apply-decisions/criteria"
+        }
+      ]
+    },
+    "manager-bug-fix": {
+      "task_pairs": [
+        [
+          "manager",
+          "bug_fix"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/change-manager/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "manager-bug-fix/criteria"
+        }
+      ]
+    },
+    "manager-intake": {
+      "task_pairs": [
+        [
+          "manager",
+          "intake"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/change-manager/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "manager-intake/criteria"
+        }
+      ]
+    },
+    "manager-summary": {
+      "task_pairs": [
+        [
+          "manager",
+          "summary"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/change-manager/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "manager-summary/criteria"
+        }
+      ]
+    },
+    "analyst-analysis": {
+      "task_pairs": [
+        [
+          "analyst",
+          "analysis"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/functional-analyst/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "analyst-analysis/criteria"
+        }
+      ]
+    },
+    "analyst-apply-decisions": {
+      "task_pairs": [
+        [
+          "analyst",
+          "apply_decisions"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/functional-analyst/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "analyst-apply-decisions/criteria"
+        }
+      ]
+    },
+    "analyst-bug-fix": {
+      "task_pairs": [
+        [
+          "analyst",
+          "bug_fix"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/functional-analyst/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "analyst-bug-fix/criteria"
+        }
+      ]
+    },
+    "analyst-resolve-findings": {
+      "task_pairs": [
+        [
+          "analyst",
+          "resolve_findings"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/functional-analyst/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "analyst-resolve-findings/criteria"
+        }
+      ]
+    },
+    "analyst-transfer": {
+      "task_pairs": [
+        [
+          "analyst",
+          "transfer"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/functional-analyst/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "analyst-transfer/criteria"
+        }
+      ]
+    },
+    "developer-apply-decisions": {
+      "task_pairs": [
+        [
+          "developer",
+          "apply_decisions"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/developer/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "developer-apply-decisions/criteria"
+        }
+      ]
+    },
+    "developer-bug-fix": {
+      "task_pairs": [
+        [
+          "developer",
+          "bug_fix"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/developer/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "developer-bug-fix/criteria"
+        }
+      ]
+    },
+    "developer-implement": {
+      "task_pairs": [
+        [
+          "developer",
+          "implement"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/developer/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "developer-implement/criteria"
+        }
+      ]
+    },
+    "developer-integrate": {
+      "task_pairs": [
+        [
+          "developer",
+          "integrate"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/developer/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "developer-integrate/criteria"
+        }
+      ]
+    },
+    "developer-review": {
+      "task_pairs": [
+        [
+          "developer",
+          "review"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/developer/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "developer-review/criteria"
+        }
+      ]
+    },
+    "tester-apply-decisions": {
+      "task_pairs": [
+        [
+          "tester",
+          "apply_decisions"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/tester/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "tester-apply-decisions/criteria"
+        }
+      ]
+    },
+    "tester-bug-fix": {
+      "task_pairs": [
+        [
+          "tester",
+          "bug_fix"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/tester/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "tester-bug-fix/criteria"
+        }
+      ],
+      "conditional_checks": {
+        "protection_test": [
+          {
+            "id": "tester-bug-fix/sensitivity"
+          },
+          {
+            "id": "tester-bug-fix/positive-control"
+          }
+        ]
+      }
+    },
+    "tester-review": {
+      "task_pairs": [
+        [
+          "tester",
+          "review"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/tester/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "tester-review/criteria"
+        }
+      ]
+    },
+    "tester-test": {
+      "task_pairs": [
+        [
+          "tester",
+          "test"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/tester/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "tester-test/criteria"
+        }
+      ]
+    },
+    "reviewer-apply-decisions": {
+      "task_pairs": [
+        [
+          "reviewer",
+          "apply_decisions"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/reviewer/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "reviewer-apply-decisions/criteria"
+        }
+      ]
+    },
+    "reviewer-code-review": {
+      "task_pairs": [
+        [
+          "reviewer",
+          "code_review"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/reviewer/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "reviewer-code-review/criteria"
+        }
+      ]
+    },
+    "manager-approve": {
+      "task_pairs": [
+        [
+          "owner",
+          "approve"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/change-manager/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "manager-approve/criteria"
+        }
+      ]
+    },
+    "manager-accept": {
+      "task_pairs": [
+        [
+          "owner",
+          "accept"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/change-manager/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "manager-accept/criteria"
+        }
+      ]
+    },
+    "manager-escalation": {
+      "task_pairs": [
+        [
+          "owner",
+          "escalation"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/change-manager/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "manager-escalation/criteria"
+        }
+      ]
+    },
+    "manager-answer-dp": {
+      "task_pairs": [
+        [
+          "owner",
+          "answer_dp"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/change-manager/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "manager-answer-dp/criteria"
+        }
+      ]
+    },
+    "analyst-answer-dp": {
+      "task_pairs": [
+        [
+          "owner",
+          "answer_dp"
+        ]
+      ],
+      "instruction_path": "v3.1-draft/docs/development_approach/skills/functional-analyst/SKILL.md",
+      "common_paths": [
+        "AGENTS.md",
+        "v3.1-draft/docs/development_approach/skills/common.md"
+      ],
+      "checks": [
+        {
+          "id": "analyst-answer-dp/criteria"
+        }
+      ]
+    },
+    "owner-integrate": {
+      "task_pairs": [
+        [
+          "owner",
+          "integrate"
+        ]
+      ],
+      "instruction_path": null,
+      "common_paths": [],
+      "checks": [
+        {
+          "id": "owner-integrate/authorization"
+        },
+        {
+          "id": "owner-integrate/target"
+        },
+        {
+          "id": "owner-integrate/content"
+        },
+        {
+          "id": "owner-integrate/checks"
+        }
+      ]
+    }
+  }
+}
