@@ -1,0 +1,296 @@
+{
+  "$defs": {
+    "Actions": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "default": false,
+          "title": "Commit",
+          "type": "boolean"
+        },
+        "push": {
+          "default": false,
+          "title": "Push",
+          "type": "boolean"
+        },
+        "create_pr": {
+          "default": false,
+          "title": "Create Pr",
+          "type": "boolean"
+        },
+        "merge": {
+          "default": false,
+          "title": "Merge",
+          "type": "boolean"
+        },
+        "network": {
+          "default": false,
+          "title": "Network",
+          "type": "boolean"
+        },
+        "branch": {
+          "default": false,
+          "title": "Branch",
+          "type": "boolean"
+        },
+        "revert": {
+          "default": false,
+          "title": "Revert",
+          "type": "boolean"
+        },
+        "publish": {
+          "default": false,
+          "title": "Publish",
+          "type": "boolean"
+        },
+        "isolated_experiment": {
+          "default": false,
+          "title": "Isolated Experiment",
+          "type": "boolean"
+        }
+      },
+      "title": "Actions",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "request",
+            "change",
+            "plan_step",
+            "requirement",
+            "contract",
+            "acceptance_scenario",
+            "test_case",
+            "bug",
+            "dp",
+            "decision",
+            "delivery",
+            "document",
+            "code"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "event_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Event Ref"
+        },
+        "sha": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selector"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {
+      "const": "3.1",
+      "default": "3.1",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "change": {
+      "title": "Change",
+      "type": "string"
+    },
+    "role": {
+      "title": "Role",
+      "type": "string"
+    },
+    "kind": {
+      "title": "Kind",
+      "type": "string"
+    },
+    "gate": {
+      "title": "Gate",
+      "type": "string"
+    },
+    "cycle": {
+      "minimum": 0,
+      "title": "Cycle",
+      "type": "integer"
+    },
+    "origin": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Origin"
+    },
+    "task_revision": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Task Revision",
+      "type": "integer"
+    },
+    "source_sha": {
+      "title": "Source Sha",
+      "type": "string"
+    },
+    "status": {
+      "default": "NEW",
+      "enum": [
+        "NEW",
+        "IN_PROGRESS",
+        "DONE"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "resolution": {
+      "anyOf": [
+        {
+          "enum": [
+            "done",
+            "needs_decision",
+            "has_bugs",
+            "cancelled"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Resolution"
+    },
+    "status_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Status Reason"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    },
+    "last_event_id": {
+      "title": "Last Event Id",
+      "type": "string"
+    },
+    "work_ref": {
+      "$ref": "#/$defs/SourceRef"
+    },
+    "acceptance_refs": {
+      "items": {
+        "$ref": "#/$defs/SourceRef"
+      },
+      "title": "Acceptance Refs",
+      "type": "array"
+    },
+    "check_profile": {
+      "title": "Check Profile",
+      "type": "string"
+    },
+    "inputs": {
+      "items": {
+        "$ref": "#/$defs/SourceRef"
+      },
+      "title": "Inputs",
+      "type": "array"
+    },
+    "write_allow": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Write Allow",
+      "type": "array"
+    },
+    "actions": {
+      "$ref": "#/$defs/Actions"
+    }
+  },
+  "required": [
+    "id",
+    "change",
+    "role",
+    "kind",
+    "gate",
+    "cycle",
+    "source_sha",
+    "updated_at",
+    "last_event_id",
+    "work_ref",
+    "check_profile"
+  ],
+  "title": "Task",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

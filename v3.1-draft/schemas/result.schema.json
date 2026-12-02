@@ -1,0 +1,212 @@
+{
+  "$defs": {
+    "Blocker": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "missing_input",
+            "access_required",
+            "tool_failure",
+            "budget_exceeded",
+            "stale_assignment",
+            "other"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "detail": {
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        }
+      },
+      "required": [
+        "code",
+        "detail"
+      ],
+      "title": "Blocker",
+      "type": "object"
+    },
+    "Check": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "SKIP",
+            "NOT_RUN"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "evidence_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Evidence Ref"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "evidence_ref",
+        "reason"
+      ],
+      "title": "Check",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {
+      "const": "3.1",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "task_id": {
+      "title": "Task Id",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "task_revision": {
+      "minimum": 1,
+      "title": "Task Revision",
+      "type": "integer"
+    },
+    "source_sha": {
+      "title": "Source Sha",
+      "type": "string"
+    },
+    "outcome": {
+      "enum": [
+        "completed",
+        "blocked"
+      ],
+      "title": "Outcome",
+      "type": "string"
+    },
+    "proposed_resolution": {
+      "anyOf": [
+        {
+          "enum": [
+            "done",
+            "needs_decision",
+            "has_bugs"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Proposed Resolution"
+    },
+    "summary": {
+      "minLength": 1,
+      "title": "Summary",
+      "type": "string"
+    },
+    "changed_paths": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Changed Paths",
+      "type": "array"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/Check"
+      },
+      "title": "Checks",
+      "type": "array"
+    },
+    "raised_dp": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Raised Dp",
+      "type": "array"
+    },
+    "raised_bugs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Raised Bugs",
+      "type": "array"
+    },
+    "evidence_refs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "blocker": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Blocker"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "contract_version",
+    "task_id",
+    "run_id",
+    "task_revision",
+    "source_sha",
+    "outcome",
+    "proposed_resolution",
+    "summary",
+    "changed_paths",
+    "checks",
+    "raised_dp",
+    "raised_bugs",
+    "evidence_refs",
+    "blocker"
+  ],
+  "title": "Result",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

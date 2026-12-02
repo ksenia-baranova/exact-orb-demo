@@ -1,0 +1,257 @@
+{
+  "$defs": {
+    "Actions": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "default": false,
+          "title": "Commit",
+          "type": "boolean"
+        },
+        "push": {
+          "default": false,
+          "title": "Push",
+          "type": "boolean"
+        },
+        "create_pr": {
+          "default": false,
+          "title": "Create Pr",
+          "type": "boolean"
+        },
+        "merge": {
+          "default": false,
+          "title": "Merge",
+          "type": "boolean"
+        },
+        "network": {
+          "default": false,
+          "title": "Network",
+          "type": "boolean"
+        },
+        "branch": {
+          "default": false,
+          "title": "Branch",
+          "type": "boolean"
+        },
+        "revert": {
+          "default": false,
+          "title": "Revert",
+          "type": "boolean"
+        },
+        "publish": {
+          "default": false,
+          "title": "Publish",
+          "type": "boolean"
+        },
+        "isolated_experiment": {
+          "default": false,
+          "title": "Isolated Experiment",
+          "type": "boolean"
+        }
+      },
+      "title": "Actions",
+      "type": "object"
+    },
+    "CheckSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "argv": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Argv"
+        },
+        "timeout": {
+          "default": 120,
+          "maximum": 3600,
+          "minimum": 1,
+          "title": "Timeout",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "CheckSpec",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "request",
+            "change",
+            "plan_step",
+            "requirement",
+            "contract",
+            "acceptance_scenario",
+            "test_case",
+            "bug",
+            "dp",
+            "decision",
+            "delivery",
+            "document",
+            "code"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "event_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Event Ref"
+        },
+        "sha": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selector"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "role": {
+      "title": "Role",
+      "type": "string"
+    },
+    "kind": {
+      "title": "Kind",
+      "type": "string"
+    },
+    "source_sha": {
+      "title": "Source Sha",
+      "type": "string"
+    },
+    "work_ref": {
+      "$ref": "#/$defs/SourceRef"
+    },
+    "acceptance_refs": {
+      "items": {
+        "$ref": "#/$defs/SourceRef"
+      },
+      "title": "Acceptance Refs",
+      "type": "array"
+    },
+    "check_profile": {
+      "title": "Check Profile",
+      "type": "string"
+    },
+    "inputs": {
+      "items": {
+        "$ref": "#/$defs/SourceRef"
+      },
+      "title": "Inputs",
+      "type": "array"
+    },
+    "write_allow": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Write Allow",
+      "type": "array"
+    },
+    "actions": {
+      "$ref": "#/$defs/Actions"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/CheckSpec"
+      },
+      "title": "Checks",
+      "type": "array"
+    },
+    "origin": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Origin"
+    }
+  },
+  "required": [
+    "role",
+    "kind",
+    "source_sha",
+    "work_ref",
+    "check_profile"
+  ],
+  "title": "Assignment",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
