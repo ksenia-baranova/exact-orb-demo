@@ -128,10 +128,12 @@ mock не считается доказательством интеграции
 по себе не служит метрикой качества.
 
 Документы метода: [принципы](docs/development_approach/development-approach.md),
-[процесс](docs/development_approach/process/change-process-v3.md),
+[действующий процесс v3](docs/development_approach/process/change-process-v3.md),
 [роли](docs/development_approach/roles.md),
 [шаблоны](docs/development_approach/artifacts/README.md),
 [инструкции ролей](docs/development_approach/skills/README.md).
+
+Оркестратор v3.1 доступен для [изолированного пилота в отдельном Git-репозитории](v3.1-draft/START_HERE.md).
 
 ## Примеры: что показал эксперимент
 

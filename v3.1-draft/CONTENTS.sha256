@@ -13,7 +13,7 @@ e124b92bee42c632378d04efb64800677ad4cbf4e8660e82ff046ae76066ce44  v3.1-draft/doc
 3745847dbe10c81c25f4b6ab2ecee55ee2ee05dcd001ad3867a3cf61c1bcb982  v3.1-draft/docs/development_approach/skills/common.md
 fd3e6eaf9f0fc99152aa04d8806c9dbe4851744a2fa6ec4d0e53d396dee69286  v3.1-draft/docs/development_approach/skills/developer/SKILL.md
 1cc3eaef4e97bf167cfe1497e67a681a2dc02952cb58b60cd1fbe0b59a7074cc  v3.1-draft/docs/development_approach/skills/functional-analyst/SKILL.md
-1da7f391ba687ada1e835e9862d50fd7d0edd04ac5f83c039552ef6e28bc97a1  v3.1-draft/docs/development_approach/skills/README.md
+05811cacf74b862d8fc8a44566c4bb12494ef750cfabe1895e13d54299d81ef7  v3.1-draft/docs/development_approach/skills/README.md
 d3bb19d8192c782ccc9fb4e4b8f7915dae6d58e2f1c6c6bea49b0ced0ea12b26  v3.1-draft/docs/development_approach/skills/reviewer/SKILL.md
 6cff2dca70f71abab186003e888925a644f58c802cfb6e36bc0af3a06e310294  v3.1-draft/docs/development_approach/skills/tester/SKILL.md
 04ae64309251b11419d339c33979c744feb64c6db4b8ed2681f7e496c341b388  v3.1-draft/docs/requirements/README.md
@@ -24,4 +24,4 @@ bbcb693c5d9b35db674ccb83185284447a54682a018a5c0c6d44ea5a9c8ad8f5  v3.1-draft/sch
 7e5b98e587b4cedca85394abb84cb97a8a3483a483ce2b5f1617ebb7d70dec53  v3.1-draft/schemas/result.schema.json
 483fe9e0ae18c21d14dabd6ac705b38fd2a8ef11a37d6e0b6e099921ea942cfc  v3.1-draft/schemas/source-ref.schema.json
 276f510ae1eceb6cefa003699bbbb71fd92d816c51e16e55c26a33eebfb53ce2  v3.1-draft/schemas/task.schema.json
-cb06b15cff2bcc46cd6025d59bda4004a2a54525d35ea6178148f695828280d9  v3.1-draft/START_HERE.md
+2894f6fa87ddbb0f90b4902f7c297499ffd983a3d57e7095e858049b26814589  v3.1-draft/START_HERE.md
