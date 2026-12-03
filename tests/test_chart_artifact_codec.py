@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import gzip
 from hashlib import sha256
 import json
+from math import ulp
 from typing import Any
 
 import pytest
@@ -43,9 +44,7 @@ BASE_UTC = datetime(1990, 9, 2, 10, 30, 45, tzinfo=timezone.utc)
 EPHE_FILES = ("sepl_18.se1", "semo_18.se1", "seas_18.se1")
 SENSITIVE_WARNING = "sensitive warning for 55.7558 37.6173 at 1990-09-02"
 
-# baseline: normalized ChartArtifact with ADR-0033 unified strength systems +
-# vendored ephe/*.se1; recalculate only for an intentional contract update.
-NATAL_ARTIFACT_JSON_BASELINE_SHA256 = "4a4470c47f0b7edec93d891ef48469371a75b990b5144d7480f6aaa36dc131d7"
+NATAL_ARTIFACT_BASELINE = REPO_ROOT / "tests" / "golden" / "chart_artifact_format_1_natal_1985.bin"
 
 
 def test_chart_artifact_normalizes_raw_chart_to_artifact_safe_chart() -> None:
@@ -185,9 +184,27 @@ def test_reference_natal_artifact_json_matches_normalized_schema_baseline() -> N
         "cycle": ["pluto"],
     }
 
-    digest = sha256(artifact.model_dump_json().encode("utf-8")).hexdigest()
+    expected = json.loads(gzip.decompress(NATAL_ARTIFACT_BASELINE.read_bytes()))
+    _assert_reference_json(json.loads(artifact.model_dump_json()), expected)
 
-    assert digest == NATAL_ARTIFACT_JSON_BASELINE_SHA256
+
+def _assert_reference_json(actual: Any, expected: Any, path: str = "$") -> None:
+    assert type(actual) is type(expected), path
+    if isinstance(expected, dict):
+        assert actual.keys() == expected.keys(), path
+        for key, value in expected.items():
+            _assert_reference_json(actual[key], value, f"{path}.{key}")
+    elif isinstance(expected, list):
+        assert len(actual) == len(expected), path
+        for index, (actual_item, expected_item) in enumerate(zip(actual, expected, strict=True)):
+            _assert_reference_json(actual_item, expected_item, f"{path}[{index}]")
+    elif isinstance(expected, float):
+        # Allow platform rounding in native calculations. The absolute cap protects
+        # large values (for example, the Julian day) where one ULP can exceed it.
+        tolerance = min(32 * ulp(expected), 1e-12)
+        assert abs(actual - expected) <= tolerance, path
+    else:
+        assert actual == expected, path
 
 
 @pytest.mark.parametrize("mutation", ("missing", "mismatch"))
@@ -323,9 +340,7 @@ def test_frozen_format_1_payload_decodes_without_structural_loss(name: str) -> N
 
 
 def test_frozen_1985_natal_has_complete_chart_and_independent_human_facts() -> None:
-    stored = (
-        REPO_ROOT / "tests" / "golden" / "chart_artifact_format_1_natal_1985.bin"
-    ).read_bytes()
+    stored = NATAL_ARTIFACT_BASELINE.read_bytes()
     chart = decode_chart_artifact(stored).chart
 
     assert chart.chart_kind == "natal"

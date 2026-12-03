@@ -269,6 +269,9 @@ https://exact-orb.localhost. Пошаговая инструкция (PowerShell
 
 Каталог мест [`data/places.sqlite`](data/README.md) приходит вместе с checkout.
 
+**CI и закрытый стенд.** GitHub Actions запускает проверки Python и UI на Linux.
+Ручная выкладка из `main` использует systemd на VPS. [Инструкция по выкладке](docs/runbooks/github_actions_staging.md).
+
 ## Пример результата
 
 Фрагмент human-readable вывода CLI для карты из примера выше. Полный эталон —
@@ -388,7 +391,6 @@ AST research-слоя на скрытые входы: `datetime.now()`, `uuid4()
 | Методология проверена только одним оператором, совмещающим все роли; работа распределённой команды и интеграции с корпоративными системами не проверялись | Этапы 2–3 развития методологии |
 | Интерпретации нет; соляр и синастрия не входят в текущие требования | Roadmap M2 |
 | Публичный запуск закрыт: нет страницы условий использования, общего IP-limit на прокси, решений по PII в журналах | DEBT-UI-001, DEBT-HTTP-002, DEBT-LOG-001, ADR-0034 |
-| Нет CI; воспроизводимость golden-эталонов на других платформах не подтверждена | Roadmap M1-11 |
 | Один property-тест конфигураций аспектов пропущен до исправления генератора | DEBT-CALC-001 |
 | Расчётный движок читает процессную конфигурацию | DEBT-ARCH-001 |
 | UX ввода года и размер значков планет требуют отдельной доработки | DEBT-UI-002 / DEBT-UI-003, принятые ранее Owner обязательства |
@@ -406,7 +408,7 @@ AST research-слоя на скрытые входы: `datetime.now()`, `uuid4()
 | [`docs/architecture/`](docs/architecture/service_ready_architecture.md) | Модульный монолит, service seams, архитектурные схемы |
 | [`docs/sequence_diagrams/`](docs/sequence_diagrams/) | Позитивные, негативные и concurrency-сценарии в PlantUML |
 | [`docs/testing/`](docs/testing/) | Отчёты Tester и evidence прежних change |
-| [`docs/runbooks/`](docs/runbooks/http_api_local_https.md) | Локальный HTTPS-стенд |
+| [`docs/runbooks/`](docs/runbooks/) | [Локальный HTTPS-стенд](docs/runbooks/http_api_local_https.md), [CI и выкладка закрытого стенда](docs/runbooks/github_actions_staging.md) |
 | [`docs/ui_ux/`](docs/ui_ux/README.md) | Целевой дизайн, прототип, рендеры |
 | [`prompts/`](prompts/) | История bounded implementation tasks |
 

@@ -14,3 +14,7 @@
 
 # The versioned process kit has byte-level checksums on Windows too.
 v3.1-draft/** text eol=lf
+
+# Точки входа staging исполняются на Linux, в том числе после копирования с Windows.
+scripts/deploy_stage.py text eol=lf
+scripts/run_stage_release.sh text eol=lf
