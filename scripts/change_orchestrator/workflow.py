@@ -4,40 +4,104 @@ from __future__ import annotations
 from copy import deepcopy
 
 from .contracts import ProcessError, require
+from .sources import commit_inventory, delivery_path
+
+
+def latest_task(state, route):
+    items = [t for t in state["tasks"].values() if t["round"] == state["round"]
+             and t["wave"] == state["wave"] and t["key"].split(":", 2)[-1] == route
+             and (not (route.startswith("review:") or route == "resolve_findings") or t["card"]["cycle"] == state["cycle"])]
+    if items:
+        return items[-1]
+    reused = state.get("review_reuse", {}).get(f"{state['round']}:{state['cycle']}:{route}")
+    return state["tasks"].get(reused) if reused else None
+
+
+def completed_task(state, item):
+    """Use the outcome and checked snapshot of the same continuation."""
+    if item is None:
+        return None
+    children = [t for t in state["tasks"].values() if t["card"]["origin"] == item["card"]["id"]
+                and t["card"]["role"] == item["card"]["role"] and t["card"]["kind"] == "apply_decisions"]
+    if children:
+        return completed_task(state, children[-1])
+    return item
+
+
+def transfer_outputs(state, change):
+    """Use only this delivery's transfer and its accepted continuations, in event order."""
+    transfers = [t for t in state["tasks"].values()
+                 if t["round"] == state["round"] and t["wave"] == state["wave"]
+                 and (t["card"]["kind"] == "transfer" or t["origin_kind"] == "transfer")
+                 and t.get("accepted_seq")]
+    return {path: value for t in sorted(transfers, key=lambda task: task["accepted_seq"])
+            for path, value in t.get("output_hashes", {}).items() if delivery_path(path, change)}
+
+
+def transfer_required(state):
+    return state.get("has_increment") or "transfer" in state["bindings"]
+
+
+def require_transfer_candidate(engine, state):
+    """A transfer in a separate workspace need not be in the registered commit yet."""
+    if not transfer_required(state):
+        return
+    task = completed_task(state, latest_task(state, "transfer"))
+    require(task and task["card"]["resolution"] == "done", "incomplete_candidate", "transfer has not completed")
+    files = commit_inventory(engine.root, state["candidate_sha"], engine.change)
+    for path, value in transfer_outputs(state, engine.change).items():
+        require(files.get(path) == value, "incomplete_candidate", "candidate lacks transfer output: " + path)
+
+
+def require_final_checks(state):
+    """Recheck freshness at both gates and for direct decisions/integration."""
+    def checked(route):
+        item = completed_task(state, latest_task(state, route))
+        if not item or item["card"]["resolution"] != "done":
+            return False
+        value = item.get("checked_snapshot")
+        visited = set()
+        while value in state.get("equivalences", {}) and value not in visited:
+            visited.add(value)
+            value = state["equivalences"][value]
+        return bool(value) and value == state.get("candidate_snapshot")
+
+    require(checked("test"), "stale_evidence", "final Tester candidate")
+    if state["external_review"] != "skip":
+        require(state["external_review"] == "run" and checked("code_review"),
+                "review_required", "current candidate needs independent review")
+
+
+def require_delivery(engine, state):
+    require(state["status"] == "DONE", "stale_assignment", "delivery is not ready")
+    require_final_checks(state)
+    require_transfer_candidate(engine, state)
+    summary = completed_task(state, latest_task(state, "summary:delivery"))
+    require(summary and summary["card"]["resolution"] == "done", "missing_input", "delivery summary required")
+    require(not any(b["meta"]["status"] in {"OPEN", "FIXED"} for b in state["bugs"].values()),
+            "decision_required", "unresolved defects")
+    require(not blocking_questions(state), "decision_required", "unresolved questions")
+
+
+def blocking_questions(state):
+    return [d for d in state["dps"].values() if d["meta"].get("blocking", True)
+            and (not d["decision"] or (d["meta"]["status"] == "ON_HOLD" and not d["decision"]["temporary_rule"]))]
 
 
 def advance(engine, state):
     actions = {"created": [], "transitions": [], "waiting": []}
 
     def latest(route):
-        items = [t for t in state["tasks"].values() if t["round"] == state["round"]
-                 and t["wave"] == state["wave"] and t["key"].split(":", 2)[-1] == route
-                 and (not (route.startswith("review:") or route == "resolve_findings") or t["card"]["cycle"] == state["cycle"])]
-        if items:
-            return items[-1]
-        reused = state.get("review_reuse", {}).get(f"{state['round']}:{state['cycle']}:{route}")
-        return state["tasks"].get(reused) if reused else None
+        return latest_task(state, route)
 
     def effective(item):
-        if not item:
-            return None
-        children = [t for t in state["tasks"].values() if t["card"]["origin"] == item["card"]["id"]
-                    and t["card"]["role"] == item["card"]["role"] and t["card"]["kind"] == "apply_decisions"]
-        if children:
-            return effective(children[-1])
-        return item["card"]["resolution"]
-
-    def current_snapshot(item):
-        value = item.get("checked_snapshot") if item else None
-        visited = set()
-        while value in state.get("equivalences", {}) and value not in visited:
-            visited.add(value)
-            value = state["equivalences"][value]
-        return value == state.get("candidate_snapshot")
+        result = completed_task(state, item)
+        return result["card"]["resolution"] if result else None
 
     def ensure(route, role, kind, *, origin=None, spec=None, optional=False):
-        if latest(route):
-            return latest(route)
+        existing = latest(route)
+        if existing and not (route == "code_review" and effective(existing) == "cancelled"):
+            return existing
         binding = deepcopy(spec or state["bindings"].get(route))
         if not binding:
             actions["waiting"].append("missing_binding:" + route)
@@ -46,6 +110,9 @@ def advance(engine, state):
         if origin:
             binding["origin"] = origin
         phase = f"{state['round']}-{state['cycle']}" if route.startswith("review:") or route == "resolve_findings" else str(state["round"])
+        if existing:
+            # A new run decision must not resurrect a cancelled Reviewer card.
+            phase += "-" + str(state["decisions"]["external_review"]["event_seq"])
         task_id = engine._make_task(state, binding, f"{phase}:{state['wave']}:{route}")
         actions["created"].append(task_id)
         return state["tasks"][task_id]
@@ -167,8 +234,7 @@ def advance(engine, state):
                 require(item["card"]["work_ref"].get("id") == bug_id, "invalid_binding", "fix must reference its BUG")
 
     gate = state["status"]
-    unresolved_dp = [d for d in state["dps"].values() if d["meta"].get("blocking", True)
-                     and (not d["decision"] or (d["meta"]["status"] == "ON_HOLD" and not d["decision"]["temporary_rule"]))]
+    unresolved_dp = blocking_questions(state)
     if gate == "INTAKE":
         if effective(latest("intake")) == "done" and "intake" in state["decisions"] and not unresolved_dp:
             if state["type"] == "refactor":
@@ -182,6 +248,13 @@ def advance(engine, state):
         route = state.get("analysis_route", "analysis")
         task = latest(route)
         if effective(task) == "done" and not unresolved_dp:
+            # Transition 7 has already routed these Owner questions through fresh analysis.
+            analysis_seq = completed_task(state, task)["accepted_seq"]
+            for dp in state["dps"].values():
+                origin = state["tasks"][dp["origin"]]
+                if (origin["card"]["kind"] == "approve" and origin["round"] == state["round"] - 1
+                        and dp["decision"] and dp["decision"]["event_seq"] <= analysis_seq):
+                    dp["applied"] = True
             previous_cycle = state["cycle"]
             state["cycle"] += 1
             changed_ids = {object_id for d in state["dps"].values() for object_id in
@@ -270,18 +343,20 @@ def advance(engine, state):
             reviewer = ensure("code_review", "reviewer", "code_review")
         review_ok = state["external_review"] == "skip" or effective(reviewer) == "done"
         if effective(tester) == "done" and review_ok and not unresolved_dp and not any(b["meta"]["status"] in {"OPEN", "FIXED"} for b in state["bugs"].values()):
-            require(state.get("candidate_snapshot") and current_snapshot(tester), "stale_evidence", "final Tester candidate")
-            if reviewer:
-                require(current_snapshot(reviewer), "stale_evidence", "Reviewer candidate")
+            require_final_checks(state)
             state["final_test"] = tester["card"]["id"]
             go(13, "DONE")
             ensure("summary:delivery", "manager", "summary")
-            if "transfer" in state["bindings"]:
+            if transfer_required(state):
                 ensure("transfer", "analyst", "transfer")
     elif gate == "DONE":
         summary = ensure("summary:delivery", "manager", "summary")
-        transfer = ensure("transfer", "analyst", "transfer") if "transfer" in state["bindings"] else None
-        if effective(summary) == "done" and (not transfer or effective(transfer) == "done"):
+        transferred = not transfer_required(state) or effective(ensure("transfer", "analyst", "transfer")) == "done"
+        review_ready = state["external_review"] == "skip"
+        if state["external_review"] == "run":
+            review_ready = effective(ensure("code_review", "reviewer", "code_review")) == "done"
+        if review_ready and not unresolved_dp and effective(summary) == "done" and transferred:
+            require_delivery(engine, state)
             acceptance = ensure("accept", "owner", "accept")
             if effective(acceptance) == "done" and state["decisions"].get("accept", {}).get("sha") == state["candidate_sha"]:
                 integration = ensure("integrate", state["bindings"].get("integrate", {}).get("role", "owner"), "integrate")

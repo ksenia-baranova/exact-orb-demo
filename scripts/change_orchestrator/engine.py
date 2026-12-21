@@ -13,9 +13,10 @@ import sys
 import uuid
 
 from .contracts import Assignment, Blocker, Check, CheckSpec, HUMAN_CHECKS, ProcessError, Result, Task, require
-from .sources import (KIT, Resolver, blob, commit, commit_inventory, digest, finding_body, git, inventory,
-                      normalize_ref, read_document, safe_path, validate_transfer)
+from .sources import (KIT, Resolver, blob, commit, commit_inventory, delivery_diff, delivery_path, digest, finding_body,
+                      git, has_increment, inventory, normalize_ref, read_document, safe_path, validate_transfer)
 from .storage import Store, atomic_write, now
+from .workflow import advance, completed_task, latest_task, require_delivery, transfer_outputs
 
 CODE_ROOT = Path(__file__).resolve().parents[2]
 LETTERS = {"owner": "O", "manager": "M", "analyst": "A", "developer": "D", "tester": "T", "reviewer": "R"}
@@ -112,10 +113,21 @@ class Engine:
             require(isinstance(target, dict) and target.get("kind") in {"local", "remote"}
                     and isinstance(target.get("ref"), str) and target["ref"].startswith("refs/heads/")
                     and not any(c.isspace() for c in target["ref"]), "missing_input", "explicit integration_target in delivery source")
+            require(target.get("method", "merge") in ("merge", "ff", "squash", "rebase"),
+                    "invalid_assignment", "integration_target.method")
             if target["kind"] == "remote":
                 require(bool(re.fullmatch(r"[a-zA-Z][\w.-]*", target.get("remote", ""))), "invalid_assignment", "remote name")
             profile["integration_target"] = target
         return profile
+
+    @staticmethod
+    def _require_approved_checks(previous, proposed):
+        commands = {check["id"]: check["argv"] for check in proposed["checks"]}
+        for check in previous["checks"]:
+            check_id = check["id"]
+            require(check_id in commands, "access_required", f"approved checks cannot be removed: {check_id}")
+            if check["argv"] is not None:
+                require(commands[check_id] == check["argv"], "access_required", f"approved command changed: {check_id}")
 
     def _execution_profile(self, spec, state):
         profile = self._profile(spec)
@@ -126,7 +138,8 @@ class Engine:
         else:
             require(state.get("approved_sha") and state.get("candidate_sha"), "missing_input", "fixed review range required")
             previous = [t["manifest"]["profile"].get("review") for t in state["tasks"].values()
-                        if t["round"] == state["round"] and t["card"]["role"] == "reviewer" and t.get("result")]
+                        if t["round"] == state["round"] and t["card"]["role"] == "reviewer"
+                        and t["card"]["resolution"] in {"done", "has_bugs"}]
             previous = [r for r in previous if r and r["subject"] == "code"]
             base = previous[-1]["reviewed_sha"] if previous else state["approved_sha"]
             head = state["candidate_sha"]
@@ -214,8 +227,7 @@ class Engine:
                 profile = self._profile(spec)
                 if state["approved_sha"] and key in state["bindings"]:
                     old = Assignment.model_validate(state["bindings"][key])
-                    old_ids = {c["id"] for c in self._profile(old)["checks"]}
-                    require(old_ids <= {c["id"] for c in profile["checks"]}, "access_required", "approved checks cannot be removed")
+                    self._require_approved_checks(self._profile(old), profile)
                     if key.startswith("implement:"):
                         old_source = self._resolver().resolve(old.work_ref, old.source_sha)
                         new_source = self._resolver().resolve(spec.work_ref, spec.source_sha)
@@ -255,11 +267,15 @@ class Engine:
             spec = Assignment.model_validate(assignment)
             old = Task.model_validate(item["card"])
             require((old.role, old.kind) == (spec.role, spec.kind), "invalid_assignment", "new role/kind requires a new task")
+            profile = self._execution_profile(spec, state)
+            if state["approved_sha"]:
+                self._require_approved_checks(item["manifest"]["profile"], profile)
             replacement = Task(id=task_id, change=self.change, gate=old.gate, cycle=old.cycle,
                                task_revision=old.task_revision + 1, updated_at=now(), last_event_id=old.last_event_id,
                                **spec.model_dump(exclude={"checks"}))
             item["card"] = replacement.model_dump()
-            item["manifest"] = self._resolver().manifest(replacement, self._execution_profile(spec, state), origin_kind=item["origin_kind"], budget=state["budget_bytes"])
+            item["manifest"] = self._resolver().manifest(replacement, profile, origin_kind=item["origin_kind"],
+                                                         budget=state["budget_bytes"])
             for field in ("result", "summary", "checked_snapshot", "output_hashes", "accepted_seq"):
                 item.pop(field, None)
             self.store.accept(state, "assignment_revised", actor)
@@ -288,7 +304,10 @@ class Engine:
             item = self._item(state, task_id)
             card = Task.model_validate(item["card"])
             require(state["status"] not in {"ACCEPTED", "CANCELLED"} and item["round"] == state["round"], "stale_assignment", task_id)
-            require(card.status != "DONE" and not card.status_reason == "requirements changed", "stale_assignment", task_id)
+            require(card.status != "DONE" and card.status_reason != "requirements changed", "stale_assignment", task_id)
+            if card.kind in {"accept", "integrate"}:
+                require(item["wave"] == state["wave"], "stale_assignment", task_id)
+                require_delivery(self, state)
             active = [r for r in state["runs"].values() if r["outcome"] == "active"]
             require(not any(r["task_id"] == task_id or r["workspace"] == str(workspace) for r in active), "busy", "workspace/task already running")
             previous = [r for r in state["runs"].values() if r["task_id"] == task_id]
@@ -439,15 +458,26 @@ class Engine:
             self.store.accept(state, "attestation_recorded", actor, details={"run_id": run_id, "check_id": check_id})
             return {"id": check_id, "status": status, "reason": reason, "evidence_ref": ref}
 
-    def _proof_valid(self, run, check):
-        record = run["checks"].get(check.id)
-        require(record is not None and record["ref"] == check.evidence_ref, "invalid_evidence", check.id)
-        path = self.store.runtime / "evidence" / (record["ref"] + ".json")
-        require(path.exists() and digest(path.read_bytes()) == record["sha256"], "invalid_evidence", "evidence modified")
-        require(record["record"]["status"] == check.status and record["record"]["reason"] == check.reason,
-                "invalid_evidence", "reported outcome differs from recorded outcome")
-        require(record["record"]["snapshot"] == digest(inventory(Path(run["workspace"]), self.change, delivery=True)),
-                "stale_evidence", "delivery changed after check")
+    def _proof_valid(self, run, result, snapshot):
+        refs = set(result.evidence_refs)
+        for check in result.checks:
+            if check.evidence_ref is None:
+                require(check.status in {"SKIP", "NOT_RUN"}, "invalid_evidence", check.id)
+                continue
+            proof = run["checks"].get(check.id)
+            require(proof is not None and proof["ref"] == check.evidence_ref, "invalid_evidence", check.id)
+            record = proof["record"]
+            require(record["status"] == check.status and record["reason"] == check.reason,
+                    "invalid_evidence", "reported outcome differs from recorded outcome")
+            refs.add(check.evidence_ref)
+
+        by_ref = {proof["ref"]: proof for proof in run["checks"].values()}
+        for ref in sorted(refs):
+            proof = by_ref.get(ref)
+            require(proof is not None and proof["record"]["run_id"] == run["run_id"], "invalid_evidence", ref)
+            path = self.store.runtime / "evidence" / (ref + ".json")
+            require(path.is_file() and digest(path.read_bytes()) == proof["sha256"], "invalid_evidence", "evidence modified")
+            require(proof["record"]["snapshot"] == snapshot, "stale_evidence", "delivery changed after check")
 
     def _human_recording(self, state, scope, source, sha, author, actor):
         role = "analyst" if scope in state["dps"] and state["dps"][scope]["meta"]["addressed_to"] == "analyst" else "owner"
@@ -548,17 +578,14 @@ class Engine:
             expected = {c["id"] for c in item["manifest"]["profile"]["checks"]}
             reported = {c.id for c in result.checks}
             require(reported <= expected, "invalid_check", "unknown check IDs")
-            for check in result.checks:
-                if check.evidence_ref:
-                    self._proof_valid(run, check)
-                else:
-                    require(check.status in {"SKIP", "NOT_RUN"}, "invalid_evidence", check.id)
+            snapshot = digest({path: value for path, value in actual.items() if delivery_path(path, self.change)})
+            self._proof_valid(run, result, snapshot)
             if result.proposed_resolution == "done":
                 require(reported == expected, "missing_checks", ",".join(sorted(expected - reported)))
                 for check in result.checks:
                     exception = state["decisions"].get("exception:" + check.id)
                     require(check.status == "PASS" or (exception and exception["sha"] == card.source_sha
-                            and exception["snapshot"] == digest(inventory(workspace, self.change, delivery=True))), "checks_not_passed", check.id)
+                            and exception["snapshot"] == snapshot), "checks_not_passed", check.id)
             self._findings(state, run, result)
             for path in paths:
                 for collection, folder in (("bugs", "bugs"), ("dps", "dp")):
@@ -600,7 +627,7 @@ class Engine:
             else:
                 card.status, card.resolution, card.status_reason = "DONE", result.proposed_resolution, None
             item["card"] = card.model_dump()
-            item["checked_snapshot"] = digest(inventory(workspace, self.change, delivery=True))
+            item["checked_snapshot"] = snapshot
             item["contributed_paths"] = sorted(set(item.get("contributed_paths", [])) | set(paths))
             item["output_hashes"] = {path: actual.get(path) for path in item["contributed_paths"]}
             item["accepted_seq"] = len(self.store.events()) + 1
@@ -668,6 +695,7 @@ class Engine:
                 state["external_review"] = choice
             elif scope == "accept":
                 require(state["status"] == "DONE" and choice == "accept" and sha == state["candidate_sha"], "invalid_decision", "accept candidate")
+                require_delivery(self, state)
             elif scope in state["dps"]:
                 require(choice in {"ACCEPTED", "DECLINED", "ON_HOLD"}, "invalid_decision", choice)
                 require(choice != "ON_HOLD" or bool(return_condition and return_condition.strip()), "invalid_decision", "deferral needs a return condition")
@@ -684,9 +712,13 @@ class Engine:
                 state["bugs"][scope]["decision"] = record
             elif scope.startswith("verifier:"):
                 bug_id = scope.split(":", 1)[1]
-                require(bug_id in state["bugs"] and choice in {"tester", "reviewer"}, "invalid_decision", "verification assignment")
-                require(choice != "reviewer" or state["external_review"] == "run", "invalid_decision", "Reviewer requires run choice")
-                state["bugs"][bug_id]["verification"] = record
+                require(bug_id in state["bugs"] and choice in {"tester", "reviewer", "tester+reviewer"},
+                        "invalid_decision", "verification assignment")
+                require(choice == "tester" or state["external_review"] == "run",
+                        "invalid_decision", "Reviewer requires run choice")
+                bug = state["bugs"][bug_id]
+                bug["verification"] = record
+                bug.pop("verified_runs", None)
             elif scope.startswith("exception:"):
                 require(choice == "accept_risk", "invalid_decision", "exception needs explicit risk acceptance")
                 require(bool(return_condition and return_condition.strip()), "invalid_decision", "exception needs a return condition")
@@ -728,6 +760,7 @@ class Engine:
         with self.store.lock():
             state = self.store.load()
             self._control(state, actor)
+            require(state["status"] not in {"ACCEPTED", "CANCELLED"}, "stale_assignment", "change is terminal")
             expected = commit_inventory(self.root, sha, self.change)
             require(expected == inventory(self.root, self.change, delivery=True), "stale_candidate", "working delivery differs from commit")
             require(not any(r["outcome"] == "active" for r in state["runs"].values()), "busy", "active run")
@@ -737,7 +770,7 @@ class Engine:
             latest_outputs = {}
             for item in completed:
                 for path, value in item.get("output_hashes", {}).items():
-                    if not path.startswith(prefix):
+                    if delivery_path(path, self.change):
                         latest_outputs[path] = (value, item["card"]["id"])
             require(all(expected.get(path) == value for path, (value, _) in latest_outputs.items()),
                     "incomplete_candidate", "candidate omits accepted task outputs")
@@ -748,19 +781,24 @@ class Engine:
                                              {p: latest_outputs[p][1] for p in paths if latest_outputs[p][1] != item["card"]["id"]}}
             old_sha, old_snapshot = state.get("candidate_sha"), state.get("candidate_snapshot")
             if old_sha and old_sha != sha:
-                previous = commit_inventory(self.root, old_sha, self.change)
-                delta = changed(previous, expected)
+                require(state["status"] != "DONE" or not state["integrated_sha"],
+                        "integration_confirmed", "finish the confirmed integration before replacing its candidate")
+                delta = delivery_diff(self.root, old_sha, sha, self.change)
                 if not delta:
                     state.setdefault("reuse_evidence", []).append({"from_sha": old_sha, "to_sha": sha,
                         "basis": "identical delivery tree; process/report artifacts excluded", "changed_paths": []})
-                transfers = [t for t in state["tasks"].values() if t["card"]["kind"] == "transfer" and t["card"]["resolution"] == "done"]
-                outputs = {path: value for t in transfers for path, value in t.get("output_hashes", {}).items()}
-                if delta and set(delta) <= outputs.keys() and all(expected.get(path) == outputs[path] for path in delta):
+                elif state["status"] == "DONE":
+                    outputs = transfer_outputs(state, self.change)
+                    require(all(path in outputs and not path.startswith(prefix) and expected.get(path) == outputs[path]
+                                for path in delta),
+                            "stale_evidence", "delivery changed after DONE; register the defect and retest")
                     state.setdefault("equivalences", {})[old_snapshot] = digest(expected)
                     state.setdefault("reuse_evidence", []).append({"from_sha": old_sha, "to_sha": sha,
                         "basis": "validated transfer only; all other delivered files identical", "changed_paths": delta})
+                state["integrated_sha"] = None
             state["candidate_sha"] = state["delivery_sha"] = sha
             state["candidate_snapshot"] = digest(expected)
+            state["has_increment"] = has_increment(self.root, sha, self.change, expected)
             self._mark_fixed(state, inventory(self.root, self.change), state["candidate_snapshot"])
             self.store.accept(state, "candidate_registered", actor, details={"verified_sha": sha})
 
@@ -780,24 +818,43 @@ class Engine:
             state = self.store.load()
             require(bug_id in state["bugs"] and run_id in state["runs"], "missing_input", bug_id)
             bug, run = state["bugs"][bug_id], state["runs"][run_id]
-            item = state["tasks"][run["task_id"]]
-            require(bug["meta"]["status"] == "FIXED" and item["card"]["role"] in {"tester", "reviewer"}
-                    and item["card"]["kind"] in {"test", "code_review", "apply_decisions"}
-                    and item["card"]["resolution"] == ("done" if passed else "has_bugs")
-                    and item.get("checked_snapshot") == state.get("candidate_snapshot"),
+            role = state["tasks"][run["task_id"]]["card"]["role"]
+
+            def verified(verifier, attempt, resolution):
+                route = "test" if verifier == "tester" else "code_review"
+                item = completed_task(state, latest_task(state, route))
+                return (item is not None and item["card"]["status"] == "DONE"
+                        and item["card"]["resolution"] == resolution and item["result"]["run_id"] == attempt
+                        and item["checked_snapshot"] == state["candidate_snapshot"])
+
+            require(state["status"] == "READY_FOR_TEST" and bug["meta"]["status"] == "FIXED"
+                    and role in {"tester", "reviewer"} and run["outcome"] == "completed"
+                    and verified(role, run_id, "done" if passed else "has_bugs"),
                     "independent_verification_required", bug_id)
             fix_runs = [r for r in state["runs"].values() if state["tasks"][r["task_id"]]["card"]["kind"] == "bug_fix"
                         and state["tasks"][r["task_id"]]["card"]["work_ref"].get("id") == bug_id]
             require(all(r["session_id"] != run["session_id"] for r in fix_runs), "independent_verification_required", "fix session")
             origin_role = state["tasks"][bug["origin"]]["card"]["role"]
-            verification_role = bug.get("verification", {}).get("choice", "reviewer" if origin_role == "reviewer" else "tester")
-            require(item["card"]["role"] == verification_role, "access_required", "explicit reassignment needed")
-            bug["meta"]["status"] = "CLOSED" if passed else "OPEN"
-            if not passed:
+            default = "reviewer" if origin_role == "reviewer" else "tester"
+            required = bug.get("verification", {}).get("choice", default).split("+")
+            require(role in required and ("reviewer" not in required or state["external_review"] == "run"),
+                    "access_required", "explicit reassignment needed")
+            if passed:
+                confirmations = bug.setdefault("verified_runs", {})
+                confirmations[role] = run_id
+                if all(verified(r, confirmations.get(r), "done") for r in required):
+                    bug["meta"]["status"] = "CLOSED"
+            else:
+                require(bug_id in state["tasks"][run["task_id"]]["result"]["raised_bugs"],
+                        "independent_verification_required", "failed verification must identify the bug")
+                bug.pop("verified_runs", None)
+                bug["meta"]["status"] = "OPEN"
                 bug["meta"]["reopens"] = bug["meta"].get("reopens", 0) + 1
                 state["escalation_required_after"] = len(self.store.events()) + 1
                 state["escalation_reason"] = "Repeated defect: " + bug_id
-            self.store.accept(state, "bug_verified", actor, details={"bug": bug_id, "run_id": run_id, "verified_sha": state["candidate_sha"]})
+            self.store.accept(state, "bug_verified", actor, details={
+                "bug": bug_id, "run_id": run_id, "verified_sha": state["candidate_sha"],
+                "role": role, "passed": passed, "status": bug["meta"]["status"]})
 
     def integration(self, run_id, *, actor, target, sha):
         with self.store.lock():
@@ -807,6 +864,7 @@ class Engine:
             require(item["card"]["kind"] == "integrate" and state["decisions"].get("accept")
                     and state["decisions"]["accept"]["sha"] == state["candidate_sha"], "decision_required", "accepted candidate required")
             card = Task.model_validate(item["card"])
+            require_delivery(self, state)
             require(card.actions.merge, "access_required", "separate integration permission required")
             declared = item["manifest"]["profile"]["integration_target"]
             expected_target = declared["ref"] if declared["kind"] == "local" else declared["remote"] + ":" + declared["ref"]
@@ -819,10 +877,18 @@ class Engine:
             else:
                 target_sha = git(self.root, "rev-parse", target + "^{commit}").strip()
             require(target_sha == sha, "integration_unconfirmed", "target ref does not point to stated SHA")
-            require(commit_inventory(self.root, sha, self.change) == commit_inventory(self.root, state["candidate_sha"], self.change),
+            commit(self.root, sha)
+            candidate = state["candidate_sha"]
+            method = declared.get("method", "merge")
+            if method not in ("squash", "rebase"):
+                # The candidate must be reachable from the target, even for identical trees.
+                require(not git(self.root, "rev-list", "--max-count=1", f"{sha}..{candidate}"),
+                        "integration_unconfirmed", "accepted candidate is not an ancestor of the target")
+            require(not delivery_diff(self.root, candidate, sha, self.change),
                     "integration_changed_content", "new verification and acceptance required")
             state["integrated_sha"] = sha
-            self.store.accept(state, "integration_confirmed", actor, details={"run_id": run_id, "target": target, "integrated_sha": sha})
+            self.store.accept(state, "integration_confirmed", actor, details={
+                "run_id": run_id, "target": target, "method": method, "candidate_sha": candidate, "integrated_sha": sha})
 
     def cancel(self, *, actor, decision_ref):
         with self.store.lock():
@@ -852,7 +918,6 @@ class Engine:
             return self.store.load()
 
     def next(self, *, actor):
-        from .workflow import advance
         with self.store.lock():
             state = self.store.load()
             self._control(state, actor)
