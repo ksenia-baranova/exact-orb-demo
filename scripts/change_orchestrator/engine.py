@@ -30,7 +30,7 @@ def permitted(card, path):
     protected = (".git/", ".orchestrator/", f"docs/project_management/changes/{card.change}/tasks/")
     require(not path.startswith(protected) and not path.endswith("/events.jsonl"), "access_required", "generated state: " + path)
     if card.role in {"manager", "analyst"}:
-        require(path.startswith(("docs/", "v3.1-draft/docs/")) or ("/" not in path and path.endswith(".md")),
+        require(path.startswith("docs/") or ("/" not in path and path.endswith(".md")),
                 "access_required", "document role: " + path)
     if card.role != "analyst":
         require(not path.startswith(("docs/requirements/", f"docs/project_management/changes/{card.change}/contracts/",
@@ -56,10 +56,14 @@ class Engine:
         self.root = root.resolve()
         self.store = Store(self.root, change)
         self.change = change
-        config_path = self.root / ".orchestrator" / "config.json"
-        config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
-        require(config.get("active_process") == "3.1" or (pilot and self.root != CODE_ROOT),
+        require(self.is_active(self.root) or (pilot and self.root != CODE_ROOT),
                 "inactive_process", "v3.1 is not active; isolated --pilot requires another repository root")
+
+    @staticmethod
+    def is_active(root: Path) -> bool:
+        config_path = root / ".orchestrator" / "config.json"
+        config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
+        return config.get("active_process") == "3.1"
 
     def _resolver(self):
         events = self.store.events()

@@ -12,7 +12,7 @@ import yaml
 
 from .contracts import ProcessError, SourceRef, fixed_sha, relative_path, require
 
-KIT = "v3.1-draft"
+KIT = "docs/development_approach/process"
 
 
 def digest(value) -> str:

@@ -1,48 +1,11 @@
-# Шаблон: задача
+# Шаблон задачи v3.1
 
-Файл: `docs/project_management/changes/<change-id>/tasks/TASK-<R>-<nn>.md`, где R — O, M, A, D, T или R. Создаёт оркестратор: поля до status и раздел «Задание». Исполнитель меняет только status, resolution, свои поля и разделы «Результат», «Findings», «Риски».
+**Статус:** действует (v3.1).
 
-Правила:
+Карточку создаёт `scripts/orchestrator.py v31` по Assignment и известным источникам. Она содержит YAML frontmatter (код сериализует его JSON-синтаксисом YAML 1.2), заголовок, видимый статус и результат. Машинные поля и читаемый блок обновляются только регистрацией.
 
-- Из DONE задача не возвращается. Доработка — новая задача.
-- resolution ставится только вместе с DONE.
-- needs_decision без raised_dp и has_bugs без raised_bugs — ошибка.
-- «Задание» оркестратор берёт из описания kind в процессе: что сделать и когда готово.
-- В ручном режиме файл задачи создаёт `scripts/orchestrator.py next`, а не человек.
+Авторитетные поля и полный пример — [контракт задачи и результата](../process/task-result-contract-v3.1.md), разделы 2–3; вход Assignment — `docs/development_approach/process/schemas/assignment.schema.json`, карточка — `docs/development_approach/process/schemas/task.schema.json`. Cross-field ограничения и права дополнительно проверяются runtime-моделями, одним JSON Schema смысловую полноту не доказать.
 
-## Заготовка
+Начальное назначение: `role`, `kind`, `source_sha`, `work_ref`, `acceptance_refs`, `check_profile`, дополнительные `inputs`, `write_allow`, `actions`; технические `checks` связывают существующие ID проверок с разрешёнными командами. Код назначает ID, gate/cycle, revision, статус, время и событие. Origin для продолжения ссылается на исходную задачу той же роли.
 
-```markdown
----
-id: TASK-<R>-<nn>
-change: <change-id>
-role: developer            # owner | manager | analyst | developer | tester | reviewer
-kind: review               # intake | analysis | answer_dp | apply_decisions | resolve_findings | review | escalation | summary | approve | implement | test | code_review | bug_fix | transfer | accept
-gate: ALIGNMENT            # статус изменения, в котором создана
-cycle: 1
-inputs: [requirements.md, DP-A-02]
-origin: null               # оркестратор: задача, которую эта продолжает (apply_decisions, исправление, ответ на DP)
-agent: <агент>             # заполняет оркестратор при запуске
-model: <модель>            # заполняет оркестратор при запуске
-status: NEW                # NEW | IN_PROGRESS | DONE
-resolution: null           # done | needs_decision | has_bugs | cancelled
-raised_dp: []
-raised_bugs: []
-changed_reqs: []           # Analyst
-reviewed_reqs: []          # Developer и Tester в review
-commit: null               # Developer в implement и bug_fix, Tester в test, Reviewer в code_review
-estimate: null             # { чч: 40, мч: 10, confidence: medium }; чч — у человека, мч — у агента
-choice: null               # только escalation: accept_risk | reduce_scope | cancel; пишет Manager со слов owner'а
----
-## Задание
-<что сделать и когда готово; пишет оркестратор>
-
-## Результат
-<что сделано; команды и фактический результат; что не проверялось>
-
-## Findings
-<что найдено по ходу; вопросы оформлены как DP>
-
-## Риски
-<что может пойти не так и почему>
-```
+Порядок регистрации и команды — в `docs/development_approach/process/RUNTIME.md`.

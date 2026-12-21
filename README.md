@@ -100,9 +100,9 @@ structured input → deterministic resolution → deterministic calculation
 ## Метод разработки
 
 Единица работы — change с ролями Owner, Manager, Analyst, Developer, Tester
-и Reviewer. Каждый запуск агента — одна задача в git; роль меняет только
-статус своей задачи, а статус change выводит оркестратор по таблице переходов
-(сейчас это человек). Один файл — один автор. Вопросы к Owner задают двое:
+и Reviewer. Каждый запуск агента относится к одной задаче.
+Оркестратор регистрирует результат и обновляет статусы задачи и изменения.
+Один файл — один автор. Вопросы к Owner задают двое:
 Manager — о скоупе, сроках и приёмке, Analyst — о требованиях. Роли может
 совмещать один человек, запуская каждую отдельной задачей.
 
@@ -113,9 +113,9 @@ INTAKE → ANALYSIS → ALIGNMENT → APPROVAL → READY_FOR_DEVELOPMENT
 
 Analyst пишет инкремент требований с источниками, Developer и Tester делают
 ревью, план и оценки (чч и мч), Owner утверждает план. Developer реализует
-по одному промту на задачу, Tester пишет приёмочные тесты, Reviewer другой
+по одному промту на задачу, Tester пишет приёмочные тесты, при выборе внешнего ревью Reviewer другой
 моделью в отдельной сессии проверяет код. После DONE Analyst переносит
-инкремент в requirements/current/, Owner принимает изменение. Для
+инкремент в requirements/current/, Owner принимает изменение. ACCEPTED требует подтверждённой интеграции. Для
 рефакторинга без изменения поведения анализ пропускается.
 
 Если найден дефект реализации, Developer устраняет его с regression-тестом,
@@ -128,12 +128,12 @@ mock не считается доказательством интеграции
 по себе не служит метрикой качества.
 
 Документы метода: [принципы](docs/development_approach/development-approach.md),
-[действующий процесс v3](docs/development_approach/process/change-process-v3.md),
+[действующий процесс v3.1](docs/development_approach/process/change-process-v3.1.md),
 [роли](docs/development_approach/roles.md),
 [шаблоны](docs/development_approach/artifacts/README.md),
 [инструкции ролей](docs/development_approach/skills/README.md).
 
-Оркестратор v3.1 доступен для [изолированного пилота в отдельном Git-репозитории](v3.1-draft/START_HERE.md).
+[Запуск оркестратора v3.1](docs/development_approach/process/RUNTIME.md).
 
 ## Примеры: что показал эксперимент
 

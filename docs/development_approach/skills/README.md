@@ -1,47 +1,57 @@
-# Role skill drafts
+# Ролевые skills v3.1 — редакция комплекта 3
 
-Эта директория хранит versioned source drafts инструкций для ролей:
+Ролевые инструкции пяти ролей действуют для изменений v3.1.
 
-| Role | Skill |
-|---|---|
-| Change Manager | [exact-orb-change-manager](change-manager/SKILL.md) |
-| Functional Analyst | [exact-orb-functional-analyst](functional-analyst/SKILL.md) |
-| Developer | [exact-orb-developer](developer/SKILL.md) |
-| Tester | [exact-orb-tester](tester/SKILL.md) |
-| Reviewer | [exact-orb-reviewer](reviewer/SKILL.md) |
+## Состав
 
-## Почему skills пока находятся здесь
+| Роль | Файл | Поддерживаемые kinds |
+| --- | --- | --- |
+| Manager | [change-manager/SKILL.md](change-manager/SKILL.md) | intake, summary, apply_decisions, bug_fix; сопровождение Owner: answer_dp, escalation, approve, accept |
+| Analyst | [functional-analyst/SKILL.md](functional-analyst/SKILL.md) | analysis, resolve_findings, apply_decisions, transfer, bug_fix; сопровождение Owner: answer_dp |
+| Developer | [developer/SKILL.md](developer/SKILL.md) | review, implement, bug_fix, apply_decisions, integrate |
+| Tester | [tester/SKILL.md](tester/SKILL.md) | review, test, bug_fix, apply_decisions |
+| Reviewer | [reviewer/SKILL.md](reviewer/SKILL.md) | code_review, apply_decisions |
 
-Методология имеет статус DRAFT. Автоматически обнаруживаемые repo-scoped skills должны находиться в `.codex/skills/`,
-но преждевременная активация сделает непроверенный процесс рабочей инструкцией для всех задач. Кроме того, у владельца
-уже установлен user-scoped `exact-orb-functional-analyst`; одноимённую проектную копию нельзя вводить без явной миграции.
+В этой редакции common имеет редакцию 2; Manager — 2, Analyst — 4, Developer/Tester/Reviewer — 3; контракт задачи/результата — 3. Роли, статусы и верхний уровень JSON результата сохранены. Уточнён вложенный объект `checks`, в том числе поле `reason`, и единый SourceRef. Полные определения находятся в [контракте](../process/task-result-contract-v3.1.md).
 
-До принятия методологии skill запускается явной инструкцией:
+## Загрузка
 
-```text
-Прочитай docs/development_approach/skills/<role>/SKILL.md и выполни задачу в этой роли.
-```
+На запуск нужны обязательные инструкции среды, common **один раз**, шапка и «Правила роли», раздел текущего kind, заключительные правила качества роли (где есть), карточка и известные источники. Для `apply_decisions` добавляется раздел исходного kind из `origin`. Для `code_review` нужны все его подразделы. README, весь процесс, контракт целиком и остальные роли не являются обязательным входом каждого запуска.
 
-После успешного пробного change:
+Ссылка на common сама его не загружает. Интерфейс v31 формирует manifest с common, правилами роли, текущим kind, исходным kind для apply_decisions и применимыми разделами качества. Условия, права и принятые исключения не отбрасывать ради меньшего контекста; отсутствие manifest в другом адаптере не заменять заявлением о работающей выборочной загрузке.
 
-1. скорректировать role skills по фактическим отклонениям;
-2. перенести принятые skills в `.codex/skills/<skill-name>/SKILL.md`;
-3. синхронизировать или удалить конфликтующую user-scoped версию;
-4. проверить явное `$skill-name` invocation;
-5. добавить небольшой набор positive и negative invocation cases.
+`work_ref`, `acceptance_refs` и `check_profile` остаются источниками поручения и критериев. Блоки «Вход»/«Завершение» в skills — общий профиль вида работы, не новая копия требований и не текст отдельной задачи. Анализ источников выполняется в ходе работы роли, отдельного LLM-сборщика нет.
 
-Skill не расширяет разрешения. Коммит своей задачи делается по правилам skill роли; ветки, push, PR, approval и merge — только по отдельному поручению.
+## Привязки профилей
 
-## Процесс и артефакты
+Идентификатор профиля: `<исполнитель>-<kind с дефисами вместо подчёркиваний>`. Например, `tester-bug-fix` ссылается на common + правила Tester + раздел `bug_fix` + критерии задания. Имена исполнителей: `manager`, `analyst`, `developer`, `tester`, `reviewer`. Это ID профилей, а не имена CLI-команд. Их зафиксированные привязки и проверки находятся в `docs/development_approach/process/profiles.json`; интерфейс регистрации — в `docs/development_approach/process/RUNTIME.md`.
 
-Все skills работают по [процессу работы над изменением](../process/change-process-v3.md): один запуск — одна задача `tasks/TASK-*.md` в папке `docs/project_management/changes/<change-id>/`. Роль меняет только status и resolution своей задачи и пишет только свои файлы; переходы change проверяет оркестратор. Шаблоны артефактов — в [artifacts/](../artifacts/README.md).
+В задачах решения `role` остаётся `owner`, а назначение определяет записывающего ответ Manager или Analyst. У `owner/answer_dp` профиль выбирается по теме: `manager-answer-dp` либо `analyst-answer-dp`. Manager сопровождает `owner/approve`, `owner/accept`, `owner/escalation`. Неизвестную пару нельзя заменять ближайшей.
 
-| Role | Виды задач | Основные артефакты |
-|---|---|---|
-| Change Manager | intake, apply_decisions, answer_dp по DP-M-*, escalation, summary, approve, accept | `change.md`, `roadmap.md`, `risks.md`, DP-M-* |
-| Functional Analyst | analysis, apply_decisions, resolve_findings, answer_dp, transfer | `requirements.md`, `sequences/`, DP к owner'у |
-| Developer | review, implement, bug_fix | `plans/implementation_plan.md`, `prompts/`, код и тесты |
-| Tester | review, test | `plans/test_plan.md`, `tests/acceptance/`, `bugs/` |
-| Reviewer | code_review: реализация, исправление, план рефакторинга | `bugs/`, DP |
+`owner/integrate` исполняет человек с обязательным `check_profile: owner-integrate`. Этот профиль — явное исключение из схемы имён агентских исполнителей выше; его входы, четыре обязательных ID проверок и регистрация человеческой попытки определены в контракте задачи/результата, раздел «Человеческий профиль owner-integrate». Новый SKILL.md не создаётся; агентские JSON и модель человеку не назначаются. Агентская интеграция требует назначения `developer/integrate`. Manager/Analyst `bug_fix` исправляют только свои разрешённые документы без новой семантики. Новый смысл требует решения, а не редакторского исправления.
 
-Reviewer запускается сторонним агентом или агентом с пулом моделей, на модели, отличной от модели Developer, в отдельной сессии.
+Проверки `tester-bug-fix/sensitivity` и `tester-bug-fix/positive-control` сохранены из редакции 1. Это способы проверки достоверности тестов, не новые продуктовые сценарии.
+
+## Что уточнено в ролевой редакции 2
+
+У каждого kind теперь явно указаны основание работы, действия и условие завершения. Manager и Analyst различают ответ Owner, собственную запись и ожидание: остановленный до получения ответа запуск возвращает существующие `blocked / null` и `other` с причиной ожидания ввода; сама задача не становится DONE.
+
+Tester различает подготовку тестов, перепроверку и финальный прогон; правка тестов требует нового зафиксированного кандидата. Developer проверяет результат integrate именно в назначенной цели. Reviewer связывает перепроверку с актуальным кандидатом и не закрывает неопределённый обязательный FAIL успешной резолюцией.
+
+Формат результата не копируется пять раз: роли возвращают один JSON из common. Фактические версии, изменённые REQ, ответы Owner и специальные проверки сохраняются в артефактах/evidence; новые самодельные поля JSON не добавляются.
+
+## Документальные исправления комплекта 3
+
+Согласованы SourceRef/checks и человеческий owner-integrate. Групповой FIXED появляется только после всей группы исправлений. Обязательные мутационные эксперименты ограничены дефектами тестов защиты и назначенными проверками критичных защит. В transfer сохранены запрет переноса непоставленных единиц и синхронизация tracked PNG/PUML.
+
+## Проверки
+
+Оркестратор регистрирует запуск, остановку и результат, обновляет статус **в самой карточке**, проверяет версию задания и права исполнителя и сохраняет принятый результат. Это проверено [автоматическими сценариями в отдельных Git-репозиториях](../../../tests/process_v31/). Команды и порядок работы описаны в [RUNTIME.md](../process/RUNTIME.md).
+
+Укажите версию инструкций явно и проверьте передачу контекста и регистрацию результата в реальных ролевых сессиях. Расход токенов оценивайте по фактическим замерам.
+
+Соблюдайте [AGENTS.md](../../../AGENTS.md) и границы записи `write_allow`. Не загружайте одновременно пользовательский и проектный skill одной роли.
+
+## Происхождение
+
+Основа ролевой редакции 2 — `exact-orb-skills-v3.1.zip` и `task-result-contract-v3.1.md`. В исходном комплекте r2 common и ролевые skills были сохранены. Последующие редакции перечислены выше. Текущие контрольные суммы выдаёт `python scripts/orchestrator.py v31 prepare-switch`.
