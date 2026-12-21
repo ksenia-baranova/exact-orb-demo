@@ -2,7 +2,7 @@
 
 Файл: `docs/project_management/changes/<change-id>/bugs/BUG-<NNN>.md`. Один баг — один файл.
 
-Заводят Tester (задача test), Reviewer (code_review) или Manager со слов owner'а (accept). FIXED ставит Developer, CLOSED — автор бага после перепроверки, DEFERRED — owner через answer_dp.
+Заводят Tester (задача test), Reviewer (code_review) или Manager со слов owner'а (accept). В v3.1 статусы регистрирует код: FIXED — после принятия всех обязательных исправлений и их проверок на согласованном снимке; CLOSED — после независимой назначенной перепроверки актуального кандидата; DEFERRED — по явному решению Owner с риском и условием возврата.
 
 Правила:
 
@@ -30,10 +30,14 @@ raised_by: <TASK-T-… | TASK-R-… | TASK-M-…>
 found_by: <T-… из тест-плана | code_review | owner>
 req: <REQ-… [строка N] | место в коде: path:line>
 severity: major               # critical | major | minor
-status: OPEN                  # OPEN | FIXED | CLOSED | DEFERRED
+status: OPEN                  # OPEN | FIXED | CLOSED | DEFERRED; проекция кода
+fix_role: developer           # ответственная роль: manager | analyst | developer | tester
+fix_roles: [developer]        # все обязательные исполнители
+depends_on: []                # DP-ID, без решения которых исправление заблокировано
+protection_test: false        # true только для дефекта теста защиты; требует sensitivity и positive-control
 commit: <sha, где воспроизведён>
 environment: <OS, Python, браузер и размер окна для UI>
-fixed_in: null                # commit исправления, ставит Developer
+fixed_in: null                # ссылка на подтверждённый commit исправления
 regression_test: null         # имя теста, ставит Developer
 ---
 ## Шаги
@@ -107,3 +111,9 @@ regression_test: null
 ## Evidence
 `pytest tests/acceptance/test_ui_response.py::test_validation_error_without_chart_shows_form` → FAIL: `assert page.form_is_visible()`
 ```
+
+## Регистрация v3.1
+
+Назначения используют SourceRef BUG, check_profile роли и явные write_allow/actions. Для группы fix_role обозначает координатора; FIXED ждёт все fix_roles. Чувствительность выполняется в изолированной копии только с isolated_experiment и назначенным argv.
+
+Решение об отсрочке и назначение другого проверяющего регистрируются командой decision. Генерируемые registered_decision, verification_assignment и блок зарегистрированного решения сохраняют автора, источник, SHA, риск и условие возврата. Их нельзя подменять ручной сменой status. Самопроверка исправляющей сессии не закрывает BUG.

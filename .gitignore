@@ -24,4 +24,5 @@ dist/
 *.egg-info/
 
 # Accepted-run evidence and per-change locks; lifecycle remains in events.jsonl.
-.orchestrator/
+.orchestrator/*
+!/.orchestrator/config.json

@@ -1,13 +1,13 @@
 # AI-assisted development approach
 
-**Статус:** DRAFT / WORK IN PROGRESS
+**Статус:** действует
 
 **Дата начала формирования:** 2026-09-05
 
 **Дата структурной ревизии:** 2026-09-30
-**Назначение:** основные утверждения формирующегося метода разработки `exact-orb`.
+**Назначение:** основные утверждения метода разработки `exact-orb`.
 
-> Этот документ фиксирует принципы метода. Конкретный рабочий цикл описан в [процессе работы над изменением](process/change-process-v3.md), роли и ownership —
+> Этот документ фиксирует принципы метода. Конкретный рабочий цикл описан в [процессе работы над изменением](process/change-process-v3.1.md), роли и ownership —
 > в [roles.md](roles.md). Метод изменяется только на основании наблюдений из реальной разработки, а не одного
 > рассуждения модели.
 
@@ -190,7 +190,7 @@ baseline, invariants, ссылки на источники истины, ожи�
 
 Подготовка задачи и разрешение на её исполнение являются разными действиями. Промты Developer пишет в задаче review;
 разрешение на исполнение даёт owner, утверждая план в APPROVAL, после чего оркестратор создаёт по задаче implement на
-каждый промт ([процесс](process/change-process-v3.md), таблица переходов, переход 6). Если входы изменились после
+каждый промт ([процесс](process/change-process-v3.1.md), раздел 4). Если входы изменились после
 утверждения, промт не исполняется: расхождение оформляется как DP. Исполненный промт сохраняется как журнал и не
 переписывается в действующую спецификацию.
 
@@ -260,14 +260,14 @@ gates, слабом handoff, высокой стоимости артефакт�
 
 ## 14. Связанные документы
 
-- [Change development process](process/change-process-v3.md)
+- [Change development process](process/change-process-v3.1.md)
 - [Roles and ownership](roles.md)
 - [Artifact templates](artifacts/README.md)
-- [Role skill drafts](skills/README.md)
+- [Role skills](skills/README.md)
 - [Experiment 001](experiments/experiment-001-atomic-tdd-prompts.md)
 - [Experiment 002](experiments/experiment-002-role-based-change-development.md)
 - [Problems detected by human](../project_management/problems_detected_by_human/)
 
 ## Размещение материалов change
 
-Каждое новое изменение использует одну папку `docs/project_management/changes/<change-id>/`: `change.md`, `roadmap.md`, `risks.md`, задачи, DP, баги, инкремент требований, планы и промты. Каждый файл пишет один автор; дерево папки — в [процессе](process/change-process-v3.md), раздел «Хранение и оркестратор». Перенос инкремента в общие `requirements/current/` и `sequence_diagrams/` выполняет Analyst в задаче transfer до приёмки owner'ом по [правилам требований](../requirements/README.md). Папки `change_plans/` прежних изменений остаются историей.
+Каждое новое изменение использует одну папку `docs/project_management/changes/<change-id>/`: `change.md`, `roadmap.md`, `risks.md`, задачи, DP, баги, инкремент требований, планы и промты. Каждый файл пишет один автор; дерево папки — в [процессе](process/change-process-v3.1.md), разделы 8 и 9. Перенос инкремента в общие `requirements/current/` и `sequence_diagrams/` выполняет Analyst в задаче transfer до приёмки owner'ом по [правилам требований](../requirements/README.md). Папки `change_plans/` прежних изменений остаются историей.

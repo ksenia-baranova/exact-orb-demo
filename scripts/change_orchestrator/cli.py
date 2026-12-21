@@ -106,10 +106,12 @@ def main(argv=None):
             model = {"task": Task, "result": Result, "assignment": Assignment, "source": SourceRef}[args.kind]
             result = model.model_validate(load(args.file)).model_dump()
         elif args.command == "prepare-switch":
-            files = sorted((args.root / "v3.1-draft").rglob("*"))
-            result = {"activation_performed": False, "owner_decision_required": True,
+            base = args.root / "docs/development_approach"
+            files = [args.root / name for name in ("AGENTS.md", ".orchestrator/config.json", "docs/requirements/README.md")]
+            files.extend(sorted(p for p in base.rglob("*") if "experiments" not in p.parts))
+            result = {"activation_performed": False, "owner_decision_required": not Engine.is_active(args.root),
                       "candidate_files": {p.relative_to(args.root).as_posix(): digest(p.read_bytes()) for p in files if p.is_file()},
-                      "instructions": "Validate scenarios and authorize deployment of the candidate AGENTS/roles/templates/skills as one version. No migration is automatic."}
+                      "instructions": "Read-only inventory. No migration is automatic."}
         else:
             e = Engine(args.root, args.change, pilot=args.pilot)
             actor = getattr(args, "actor", None)

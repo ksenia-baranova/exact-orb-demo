@@ -57,11 +57,10 @@ def test_checks_do_not_hide_missing_evidence(status, reason, evidence):
         Check(id="check", status=status, reason=reason, evidence_ref=evidence)
 
 
-def test_normal_runtime_is_inactive_and_implementation_validation_is_available(sandbox):
+def test_active_checkout_requires_explicit_activation_in_other_repositories(sandbox):
     with pytest.raises(ProcessError, match="inactive_process"):
         Engine(sandbox.root, sandbox.change)
-    with pytest.raises(ProcessError, match="inactive_process"):
-        Engine(CODE_ROOT, sandbox.change, pilot=True)
+    assert Engine(CODE_ROOT, sandbox.change).root == CODE_ROOT.resolve()
     path = sandbox.root / "assignment.json"
     path.write_text(json.dumps(sandbox.spec()), encoding="utf-8")
     script = Path(__file__).resolve().parents[2] / "scripts/orchestrator.py"
@@ -86,7 +85,7 @@ def test_selective_instructions_include_origin_quality_and_exceptions(sandbox):
 
 
 def test_machine_schema_files_are_generated_from_models():
-    root = Path(__file__).resolve().parents[2] / "v3.1-draft/schemas"
+    root = Path(__file__).resolve().parents[2] / "docs/development_approach/process/schemas"
     for name in ("task", "result", "source-ref", "assignment", "check"):
         schema = json.loads((root / (name + ".schema.json")).read_text(encoding="utf-8"))
         assert schema["additionalProperties"] is False

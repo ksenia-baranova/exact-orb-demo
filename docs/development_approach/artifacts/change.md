@@ -14,6 +14,8 @@
 ```markdown
 ---
 id: <change-id>
+process_version: "3.1"
+last_event_id: <event-id>  # пишет оркестратор
 status: INTAKE        # пишет оркестратор
 cycle: 0              # пишет оркестратор: номер цикла ALIGNMENT
 ---

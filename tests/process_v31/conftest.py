@@ -25,9 +25,11 @@ class Sandbox:
     def __init__(self, root):
         self.root = root
         root.mkdir()
-        shutil.copytree(ROOT / "v3.1-draft", root / "v3.1-draft")
+        for folder in ("process", "skills"):
+            relative = Path("docs/development_approach") / folder
+            shutil.copytree(ROOT / relative, root / relative)
         (root / ".gitignore").write_text(".orchestrator/\n", encoding="utf-8")
-        (root / ".gitattributes").write_text("* text=auto\nv3.1-draft/** text eol=lf\n", encoding="utf-8")
+        (root / ".gitattributes").write_text("* text=auto\ndocs/development_approach/process/** text eol=lf\n", encoding="utf-8")
         (root / "AGENTS.md").write_text("# Fixture rules\nOnly assigned changes.\n", encoding="utf-8")
         (root / "request.md").write_text("---\nintegration_target: {kind: local, ref: refs/heads/main}\n---\n# Request\nBuild the approved sample.\n", encoding="utf-8")
         (root / "app.py").write_text("value = 1\n", encoding="utf-8")
@@ -168,7 +170,7 @@ def sandbox(tmp_path):
 
 @pytest.fixture
 def tmp_path():
-    # Keep the nested draft/profile Git fixture below Windows MAX_PATH.
+    # Keep the nested process/profile Git fixture below Windows MAX_PATH.
     base = (ROOT / "logs" / "v31").resolve()
     path = base / uuid.uuid4().hex[:8]
     path.mkdir(parents=True)

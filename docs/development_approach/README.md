@@ -8,16 +8,15 @@
 | Документ | Назначение |
 |---|---|
 | [Development approach](development-approach.md) | Стабильные принципы и границы метода |
-| [Change development process](process/change-process-v3.md) | Текущий рабочий цикл от запроса owner'а до ACCEPTED: статусы, переходы, задачи, DP, баги |
-| [Roles and ownership](roles.md) | Роли v3 и их зоны: кто что пишет и чего не трогает |
+| [Change development process](process/change-process-v3.1.md) | Текущий рабочий цикл от запроса owner'а до ACCEPTED: статусы, переходы, задачи, DP, баги |
+| [Roles and ownership](roles.md) | Роли v3.1 и их зоны: кто что пишет и чего не трогает |
 | [Artifact templates](artifacts/README.md) | Шаблоны артефактов изменения: change, roadmap, задача, DP, требования, план, промт, тест-план, баг, риски, журнал отладки |
-| [Role skill drafts](skills/README.md) | Инструкции для агентов, реализующих роли |
+| [Role skills](skills/README.md) | Инструкции для агентов, реализующих роли |
 
-## Пилот v3.1
+## Запуск v3.1
 
-Действующим процессом остаётся v3. Оркестратор v3.1 доступен для изолированного пилота в отдельном Git-репозитории.
-Описание комплекта и проверок приведено в [START_HERE.md](../../v3.1-draft/START_HERE.md), порядок запуска — в [RUNTIME.md](../../v3.1-draft/RUNTIME.md).
-Переход на v3.1 в обычной работе требует отдельного решения Owner.
+Для новых изменений используйте [команды оркестратора](process/RUNTIME.md), [правила контекста](process/task-context-v3.1.md) и [контракт задачи и результата](process/task-result-contract-v3.1.md).
+Открытые изменения сохраняют прежнюю версию до отдельного решения Owner.
 
 ## Evidence и история метода
 
@@ -27,7 +26,7 @@
 | [Problems detected by human](../project_management/problems_detected_by_human/) | Разборы дефектов, которые повлияли на метод |
 
 Эксперименты объясняют происхождение правил, но не переопределяют действующий процесс. При расхождении используются
-`development-approach.md`, `process/change-process-v3.md` и `roles.md`.
+`development-approach.md`, `process/change-process-v3.1.md` и `roles.md`.
 
 ## Изменение структуры 2026-09-30
 
@@ -36,7 +35,7 @@
 role ownership, реализацию, тестирование и приёмку. Вариант `sdlc-process-approach` не выбран, потому что процесс вынесен
 в отдельный документ, а `SDLC process` дублирует смысл lifecycle.
 
-Детальные процессные правила вынесены в [процесс](process/change-process-v3.md), роли — в [roles.md](roles.md). Историческое развитие
+Детальные процессные правила вынесены в [процесс](process/change-process-v3.1.md), роли — в [roles.md](roles.md). Историческое развитие
 role-based модели сохранено в [Experiment 002](experiments/experiment-002-role-based-change-development.md).
 
 ## Карта переноса содержания
@@ -44,10 +43,10 @@ role-based модели сохранено в [Experiment 002](experiments/exper
 | Содержание прежнего документа | Текущий источник |
 |---|---|
 | Граница между предложением и решением, источники истины, переносимый контекст, executable evidence, observability, bounded prompts, review и критерии успеха | [Development approach](development-approach.md) |
-| Decision gates, lifecycle change, возвраты между ролями, branching и финальная приёмка | [Change development process](process/change-process-v3.md) |
+| Decision gates, lifecycle change, возвраты между ролями, branching и финальная приёмка | [Change development process](process/change-process-v3.1.md) |
 | Распределение полномочий, запреты и handoff | [Roles and ownership](roles.md) |
 | Решения (DP), оценки, план реализации, тест-план и баги | [Artifact templates](artifacts/README.md) |
-| Ограниченные инструкции агенту для конкретной роли | [Role skill drafts](skills/README.md) |
+| Ограниченные инструкции агенту для конкретной роли | [Role skills](skills/README.md) |
 | Примеры, хронология формирования и проверяемые гипотезы | [Experiments](experiments/) |
 
 Такое разделение сохраняет основные утверждения прежнего документа, но не смешивает стабильные принципы с текущим
@@ -59,4 +58,4 @@ workflow, role instructions и историей экспериментов.
 
 ## Структура change и перенос общих документов
 
-Новые изменения используют папку `docs/project_management/changes/<change-id>/`; её дерево — в процессе, раздел «Хранение и оркестратор». Изменённые требования и sequences переносятся в общие каталоги задачей transfer до приёмки owner'ом; правила — в [README требований](../requirements/README.md). Папки прежних изменений в `docs/project_management/change_plans/` сохраняются как история.
+Новые изменения используют папку `docs/project_management/changes/<change-id>/`; её дерево — в процессе, разделы 8 и 9. Изменённые требования и sequences переносятся в общие каталоги задачей transfer до приёмки owner'ом; правила — в [README требований](../requirements/README.md). Папки прежних изменений в `docs/project_management/change_plans/` сохраняются как история.
