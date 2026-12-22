@@ -228,3 +228,45 @@ def test_clean_windows_crlf_checkout_matches_the_git_candidate(sandbox):
     sandbox.proofs(run)
     sandbox.e.finish(sandbox.payload(run), actor="operator")
     sandbox.e.candidate(sandbox.sha, actor="operator")
+
+
+def test_additional_evidence_requires_registration_in_the_current_run(sandbox):
+    task = sandbox.create()
+    first = sandbox.start(task)
+    sandbox.proofs(first)
+    other_ref = sandbox.payload(first)["checks"][0]["evidence_ref"]
+    sandbox.e.stop(first["run_id"], actor="operator", code="tool_failure", detail="Restart required")
+    run = sandbox.start(task)
+    sandbox.proofs(run)
+    payload = sandbox.payload(run)
+    current_ref = payload["checks"][0]["evidence_ref"]
+    for invalid in ("missing", other_ref):
+        payload["evidence_refs"] = [current_ref, invalid]
+        with pytest.raises(ProcessError, match="invalid_evidence"):
+            sandbox.e.finish(payload, actor="operator")
+    payload["evidence_refs"] = [current_ref]
+    assert sandbox.e.finish(payload, actor="operator")["resolution"] == "done"
+
+
+def test_additional_evidence_requires_current_snapshot_and_intact_file_even_if_blocked(sandbox):
+    task = sandbox.e.create(sandbox.spec(allow=["notes.md"]), actor="operator")
+    run = sandbox.start(task)
+    sandbox.proofs(run)
+    (sandbox.root / "notes.md").write_text("Updated after the check.\n", encoding="utf-8")
+    payload = sandbox.payload(run, resolution=None, outcome="blocked")
+    payload["blocker"] = {"code": "tool_failure", "detail": "Run interrupted"}
+    payload["evidence_refs"] = [payload["checks"][0]["evidence_ref"]]
+    payload["checks"] = []
+    with pytest.raises(ProcessError, match="stale_evidence"):
+        sandbox.e.finish(payload, actor="operator")
+
+    sandbox.proofs(run)
+    ref = sandbox.payload(run)["checks"][0]["evidence_ref"]
+    payload["evidence_refs"] = [ref]
+    evidence = sandbox.e.store.runtime / "evidence" / (ref + ".json")
+    original = evidence.read_bytes()
+    evidence.write_text("{}", encoding="utf-8")
+    with pytest.raises(ProcessError, match="invalid_evidence"):
+        sandbox.e.finish(payload, actor="operator")
+    evidence.write_bytes(original)
+    assert sandbox.e.finish(payload, actor="operator")["status"] == "IN_PROGRESS"

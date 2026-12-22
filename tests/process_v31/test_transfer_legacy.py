@@ -1,12 +1,14 @@
 import importlib.util
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
 import pytest
 
 from change_orchestrator.contracts import ProcessError
-from change_orchestrator.sources import Resolver, normative, unit_meta, validate_transfer, write_document
+from change_orchestrator.sources import Resolver, git, normative, read_document, unit_meta, validate_transfer, write_document
+from tests.process_v31.test_workflow import finish_delivery
 
 pytestmark = pytest.mark.no_ephemeris_autoinit
 ROOT = Path(__file__).resolve().parents[2]
@@ -90,6 +92,16 @@ def test_transfer_preserves_payload_fields_that_share_control_names(sandbox):
     validate_transfer(sandbox.root, text, sandbox.sha, {})
 
 
+def prepare_transfer(sandbox):
+    sandbox.ready_for_test("skip")
+    spec = sandbox.spec("analyst", "transfer", allow=[TARGET, "docs/sequence_diagrams/*"])
+    spec["work_ref"] = {"type": "document", "path": "increment.md", "selector": "whole"}
+    sandbox.e.bind({"transfer": spec}, actor="operator")
+    sandbox.complete(sandbox.route_task("test"))
+    sandbox.e.next(actor="operator")
+    sandbox.complete(sandbox.route_task("summary:delivery"))
+
+
 def test_registered_transfer_updates_png_and_allows_mechanical_evidence_reuse(sandbox):
     text = increment(sandbox)
     diagram = sandbox.root / "docs/sequence_diagrams/sample.puml"
@@ -98,13 +110,7 @@ def test_registered_transfer_updates_png_and_allows_mechanical_evidence_reuse(sa
     png = diagram.with_suffix(".png")
     png.write_bytes(b"fixture old render")
     sandbox.commit()
-    sandbox.ready_for_test("skip")
-    spec = sandbox.spec("analyst", "transfer", allow=[TARGET, "docs/sequence_diagrams/*"])
-    spec["work_ref"] = {"type": "document", "path": "increment.md", "selector": "whole"}
-    sandbox.e.bind({"transfer": spec}, actor="operator")
-    sandbox.complete(sandbox.route_task("test"))
-    sandbox.e.next(actor="operator")
-    sandbox.complete(sandbox.route_task("summary:delivery"))
+    prepare_transfer(sandbox)
     run = sandbox.start(sandbox.route_task("transfer"))
     (sandbox.root / TARGET).write_text(normative(text) + "\n", encoding="utf-8")
     diagram.write_text("@startuml\nA -> C\n@enduml\n", encoding="utf-8")
@@ -121,6 +127,105 @@ def test_registered_transfer_updates_png_and_allows_mechanical_evidence_reuse(sa
     assert state["reuse_evidence"][-1]["from_sha"] == previous
     assert state["reuse_evidence"][-1]["to_sha"] == sandbox.sha
     assert state["status"] == "DONE"
+
+
+def test_increment_requires_transfer_binding_before_acceptance(sandbox):
+    increment(sandbox)
+    source = sandbox.e.store.directory / "requirements.md"
+    source.parent.mkdir(parents=True)
+    shutil.copyfile(sandbox.root / "increment.md", source)
+    sandbox.commit()
+    sandbox.ready_for_test()
+    sandbox.complete(sandbox.route_task("test"))
+    step = sandbox.e.next(actor="operator")
+    assert "missing_binding:transfer" in step["waiting"]
+    sandbox.complete(sandbox.route_task("summary:delivery"))
+    with pytest.raises(ProcessError, match="incomplete_candidate"):
+        sandbox.decision("accept", "accept")
+    sandbox.e.next(actor="operator")
+    assert not any(t["card"]["kind"] == "accept" for t in sandbox.e.status()["tasks"].values())
+
+    spec = sandbox.spec("analyst", "transfer", allow=[TARGET])
+    spec["work_ref"] = {"type": "document", "path": source.relative_to(sandbox.root).as_posix(), "selector": "whole"}
+    sandbox.e.bind({"transfer": spec}, actor="operator")
+    step = sandbox.e.next(actor="operator")
+    assert sandbox.route_task("transfer") in step["created"]
+
+
+def test_accept_waits_for_transfer_outputs_from_another_workspace(sandbox, tmp_path):
+    text = increment(sandbox)
+    prepare_transfer(sandbox)
+    workspace = tmp_path / "analyst"
+    shutil.copytree(sandbox.root, workspace)
+    run = sandbox.start(sandbox.route_task("transfer"), workspace=workspace)
+    (workspace / TARGET).write_text(normative(text) + "\n", encoding="utf-8")
+    sandbox.proofs(run)
+    sandbox.e.finish(sandbox.payload(run), actor="operator")
+
+    with pytest.raises(ProcessError, match="incomplete_candidate"):
+        sandbox.e.next(actor="operator")
+    with pytest.raises(ProcessError, match="incomplete_candidate"):
+        sandbox.decision("accept", "accept")
+    state = sandbox.e.status()
+    assert state["status"] == "DONE" and "accept" not in state["decisions"]
+    assert not any(t["card"]["kind"] == "accept" for t in state["tasks"].values())
+
+    shutil.copyfile(workspace / TARGET, sandbox.root / TARGET)
+    sandbox.commit()
+    sandbox.e.candidate(sandbox.sha, actor="operator")
+    sandbox.e.next(actor="operator")
+    assert sandbox.route_task("accept")
+    sandbox.decision("accept", "accept")
+    assert sandbox.e.status()["decisions"]["accept"]["sha"] == sandbox.sha
+
+
+def set_integration_method(sandbox, method):
+    request = sandbox.root / "request.md"
+    meta, body = read_document(request.read_text(encoding="utf-8"))
+    meta["integration_target"]["method"] = method
+    request.write_text(write_document(meta, body), encoding="utf-8")
+    sandbox.commit()
+
+
+def test_integration_checks_reject_unknown_method(sandbox):
+    set_integration_method(sandbox, "unspecified")
+    sandbox.create()
+    with pytest.raises(ProcessError, match="integration_target.method"):
+        sandbox.e.bind({"integrate": sandbox.spec("owner", "integrate", human=True)}, actor="operator")
+
+
+@pytest.mark.parametrize("method", [None, "ff", "squash", "rebase"])
+def test_integration_checks_ancestry_and_executable_bit(sandbox, method):
+    if method:
+        set_integration_method(sandbox, method)
+    finish_delivery(sandbox)
+    run = sandbox.start(sandbox.route_task("integrate"))
+    target = "refs/heads/main"
+    candidate = sandbox.sha
+    tree = git(sandbox.root, "rev-parse", candidate + "^{tree}").strip()
+
+    def confirm(tree_id, *parents):
+        sha = git(sandbox.root, "commit-tree", tree_id, *parents, "-m", "fixture integration").strip()
+        git(sandbox.root, "update-ref", target, sha)
+        sandbox.e.integration(run["run_id"], actor="operator", target=target, sha=sha)
+        return sha
+
+    # Identical delivery, but no relationship to the accepted commit.
+    if method in (None, "ff"):
+        with pytest.raises(ProcessError, match="integration_unconfirmed"):
+            confirm(tree)
+
+    # An executable bit is part of the delivery, even on a Windows checkout.
+    git(sandbox.root, "update-index", "--chmod=+x", "app.py")
+    executable = git(sandbox.root, "write-tree").strip()
+    assert executable != tree
+    with pytest.raises(ProcessError, match="integration_changed_content"):
+        confirm(executable, "-p", candidate)
+    assert sandbox.e.status()["integrated_sha"] is None
+
+    parents = () if method in ("squash", "rebase") else ("-p", candidate)
+    integrated = confirm(tree, *parents)
+    assert sandbox.e.status()["integrated_sha"] == integrated
 
 
 def test_legacy_v3_still_works_and_cannot_mutate_a_v31_card(sandbox, monkeypatch):

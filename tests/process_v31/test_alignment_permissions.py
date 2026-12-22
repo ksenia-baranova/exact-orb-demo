@@ -97,3 +97,41 @@ def test_protection_test_requires_an_authorized_isolated_command(sandbox):
     assert "disabled guard detected" in sensitivity["output"] and sensitivity["production_unchanged"]
     assert (sandbox.root / "app.py").read_text(encoding="utf-8") == "value = 1\n"
     sandbox.e.finish(sandbox.payload(run), actor="operator")
+
+
+@pytest.mark.parametrize("operation", ["bind", "revise"])
+def test_approved_checks_cannot_be_removed_or_downgraded(sandbox, operation):
+    sandbox.alignment()
+    route = "implement:01"
+    command = {"id": "regression", "argv": ["{python}", "-B", "-c", "import app; assert app.value == 1"]}
+    spec = sandbox.spec("developer", "implement", checks=[command])
+    sandbox.e.bind({route: spec}, actor="operator")
+    for role in ("developer", "tester"):
+        sandbox.complete(sandbox.route_task("review:" + role))
+    sandbox.e.next(actor="operator")
+    sandbox.e.next(actor="operator")
+    sandbox.complete(sandbox.route_task("summary:approval"))
+    sandbox.e.next(actor="operator")
+    sandbox.decision("approve", "skip")
+    sandbox.complete(sandbox.route_task("approve"))
+    sandbox.e.next(actor="operator")
+    task = sandbox.route_task(route)
+
+    def update(assignment):
+        if operation == "bind":
+            sandbox.e.bind({route: assignment}, actor="operator")
+        else:
+            sandbox.e.revise(task, assignment, actor="operator")
+
+    before = sandbox.e.status()
+    for change in ({"checks": []}, {"acceptance_refs": []}, {"checks": [{"id": "regression"}]},
+                   {"checks": [{"id": "regression", "argv": ["{python}", "-V"]}]}):
+        with pytest.raises(ProcessError, match="access_required"):
+            update({**spec, **change})
+    assert sandbox.e.status() == before
+    update({**spec, "checks": [command, {"id": "additional"}]})
+    state = sandbox.e.status()
+    checks = (state["bindings"][route]["checks"] if operation == "bind"
+              else state["tasks"][task]["manifest"]["profile"]["checks"])
+    argv = {check["id"]: check["argv"] for check in checks}
+    assert argv["regression"] == command["argv"] and "additional" in argv

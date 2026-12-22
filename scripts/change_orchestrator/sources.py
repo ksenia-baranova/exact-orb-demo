@@ -302,14 +302,42 @@ def decision_projection(record):
     return fields, block
 
 
+def delivery_path(path: str, change: str) -> bool:
+    """Keep the normative increment even though the journal and reports live beside it."""
+    prefix = f"docs/project_management/changes/{change}/"
+    if path.startswith(prefix):
+        relative = path[len(prefix):]
+        return relative == "requirements.md" or relative.startswith(("contracts/", "sequences/"))
+    return not path.startswith(".orchestrator/") or path == ".orchestrator/config.json"
+
+
+def delivery_diff(root: Path, before: str, after: str, change: str) -> list[str]:
+    # Comparing only blob IDs would miss executable-bit changes.
+    paths = git(root, "diff-tree", "-r", "-z", "--no-commit-id", "--name-only",
+                "--no-renames", "--ignore-submodules=none", before, after, "--").split("\0")
+    return [path for path in paths if path and delivery_path(path, change)]
+
+
+def has_increment(root: Path, sha: str, change: str, files) -> bool:
+    """Only a delivered requirement/contract calls for a normative transfer."""
+    prefix = f"docs/project_management/changes/{change}/"
+    for path in files:
+        if path == prefix + "requirements.md" or (path.startswith(prefix + "contracts/") and path.endswith(".md")):
+            for unit in units(blob(root, sha, path)).values():
+                meta = unit_meta(unit)
+                if meta.get("delivered", "true") == "true" and meta.get("deferred", "false") == "false":
+                    return True
+    return False
+
+
 def inventory(root: Path, change: str, *, delivery=False):
     prefix = f"docs/project_management/changes/{change}/"
     paths = git(root, "ls-files", "-c", "-o", "--exclude-standard", "-z").split("\0")
     out, regular = {}, []
     for rel in sorted(set(paths) - {""}):
-        if rel.startswith(".orchestrator/") or rel.startswith(prefix + "tasks/") or rel == prefix + "events.jsonl":
+        if rel.startswith(prefix + "tasks/") or rel == prefix + "events.jsonl":
             continue
-        if delivery and rel.startswith(prefix):
+        if (delivery or rel.startswith(".orchestrator/")) and not delivery_path(rel, change):
             continue
         path = safe_path(root, rel)
         if path.is_file():
@@ -343,14 +371,13 @@ def inventory(root: Path, change: str, *, delivery=False):
 
 def commit_inventory(root: Path, sha: str, change: str):
     commit(root, sha)
-    prefix = f"docs/project_management/changes/{change}/"
     objects = {}
     for entry in git(root, "ls-tree", "-r", "-z", sha).split("\0"):
         if not entry:
             continue
         metadata, path = entry.split("\t", 1)
         mode, kind, oid = metadata.split()
-        if path.startswith((prefix, ".orchestrator/")):
+        if not delivery_path(path, change):
             continue
         require(kind == "blob" and mode != "120000", "invalid_path", "submodule/symlink delivery: " + path)
         objects[path] = oid
