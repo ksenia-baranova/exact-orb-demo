@@ -1,0 +1,37 @@
+@startuml
+title REQ-INTERP-06 / CONTRACT-INTERP-01 — «Стоп» при общей генерации
+hide footbox
+actor "Хендлер вкладки A" as A
+actor "Хендлер вкладки B" as B
+participant InterpretationService as S
+participant "LLM Gateway" as G
+database "Хранилище разборов" as Store
+participant AdmissionControl as Budget
+
+A -> S: start(request_id=A1, предмет K)
+S -> G: генерация после проверки хранилища и резерва бюджета
+B -> S: start(request_id=B1, тот же предмет K)
+S -> S: присоединить B1 к общей операции
+B -> S: cancel(target_request_id=B1, run_id команды)
+alt Остановка принята до сохранения
+  S -> S: завершить общую операцию, исключить повтор
+  opt Gateway поддерживает остановку активного вызова
+    S -> G: прервать активный вызов
+  end
+  S --> B: ответ на cancel — cancelled
+  S --> A: результат start(A1) — cancelled
+  S --> B: результат start(B1) — cancelled
+  opt Поздний результат или сведения об использовании
+    G --> S: завершение вызова
+  end
+  S -> Budget: учесть фактический расход, освободить остаток
+  note over S, Store: поздний текст не становится готовой записью
+  B -> S: повторный cancel(B1)
+  S --> B: not_active
+else Сохранение уже завершилось к моменту обработки cancel
+  note over S, Store: готовый разбор уже записан
+  S --> B: ответ на cancel — not_active
+  S --> A: результат start(A1) — ready
+  S --> B: результат start(B1) — ready
+end
+@enduml

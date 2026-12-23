@@ -1,0 +1,113 @@
+@startuml
+title CONTRACT-INTERP-01 — готовая запись, cache miss и параллельный вызов
+hide footbox
+
+actor "Handler / Agent Tool A" as CallerA
+actor "Handler / Agent Tool B" as CallerB
+participant "InterpretationService" as Service
+database "Permanent Interpretation Store" as Store
+participant "PromptRegistry" as Recipes
+participant "PromptBuilder" as Builder
+participant "AdmissionControl" as Admission
+participant "LLM Gateway" as Gateway
+participant "OutputGuard" as Guard
+
+note over CallerA, Guard
+REQ-INTERP-01..05; CONTRACT-INTERP-01
+Correlation: one run_id per caller; same interpretation identity is shared.
+end note
+
+== Reopen a ready interpretation ==
+CallerA -> CallerA: assemble context from published chart facts
+CallerA -> Service: start(request_id A, natal_aspect, chart_id, subject_ref, context, run_id)
+Service -> Store: lookup(chart_id, request_type, canonical subject_ref)
+Store --> Service: ready generation record
+Service --> CallerA: original text + original metadata
+note over Service, Admission
+Cache hit: no prompt lookup, budget reservation, Gateway call or write.
+end note
+
+== Cache miss with a concurrent same-key request ==
+CallerA -> CallerA: assemble context for the selected aspect
+CallerA -> Service: start(request_id A, prepared context)
+Service -> Store: lookup(chart_id, request_type, canonical subject_ref)
+Store --> Service: miss
+Service -> Service: establish one in-flight generation
+CallerB -> CallerB: assemble context for the same selected aspect
+CallerB -> Service: start(request_id B, same key, own run_id)
+Service -> Service: join and await the existing generation
+note over CallerB, Service
+CallerB remains pending in this call; it does not receive a terminal
+"generating" response and does not trigger a second Gateway call.
+end note
+
+Service -> Recipes: resolve configured recipe for request_type
+Recipes --> Service: recipe + content version
+Service -> Builder: build prompt from recipe + validated handler context
+Builder --> Service: prompt bundle
+loop while operation pending: first attempt or one permitted retry
+    Service -> Admission: reserve preset_interpretation budget
+    alt Admission refuses before Gateway call
+        Admission --> Service: typed budget refusal
+        Service --> CallerA: typed budget error
+        Service --> CallerB: same terminal error
+    else Reservation granted
+        Admission --> Service: reservation
+        Service -> Gateway: complete(prompt, system, max_tokens ≤ 3000)
+        alt Gateway rejects or fails before returning text
+            Gateway --> Service: typed gateway failure
+            Service -> Admission: cancel unconsumed reservation
+            alt First attempt failed
+                Service -> Service: log warning interpretation_retry
+            else Second attempt failed
+                Service --> CallerA: typed generation error
+                Service --> CallerB: same terminal error
+                note over Service, Store
+                No ready record is stored. No third attempt starts
+                until a new explicit user request.
+                end note
+            end
+        else Gateway returns text and usage/cost
+            Gateway --> Service: text + model + nullable usage/cost
+            Service -> Guard: validate response constraints
+            Guard --> Service: accepted text or typed rejection
+            Service -> Admission: commit actual generation cost
+            alt OutputGuard rejects the text
+                alt First attempt failed
+                    Service -> Service: log warning interpretation_retry
+                else Second attempt failed
+                    Service --> CallerA: typed output error
+                    Service --> CallerB: same terminal error
+                end
+            else Output accepted
+                Service -> Store: persist ready record + metrics
+                alt Permanent write succeeds
+                    Store --> Service: stored
+                    Service --> CallerA: ready text + stored metadata
+                    Service --> CallerB: same ready text + same metadata
+                else Permanent write fails
+                    Store --> Service: typed persistence failure
+                    alt First attempt failed
+                        Service -> Service: log warning interpretation_retry
+                    else Second attempt failed
+                        Service --> CallerA: typed persistence error
+                        Service --> CallerB: same terminal error
+                        note over Service, Store
+                        Unsaved text is not returned as ready.
+                        No third attempt starts until a new explicit request.
+                        end note
+                    end
+                end
+            end
+        end
+    end
+end
+
+note over Service, Gateway
+Coordination events are logged at their owning boundary with run_id.
+Gateway retains its existing llm_call event; service does not duplicate it.
+The caller may expose its pending/loading state while this synchronous port
+call remains open; that UI state is outside the service contract.
+end note
+
+@enduml
