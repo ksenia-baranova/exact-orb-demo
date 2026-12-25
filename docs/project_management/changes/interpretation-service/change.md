@@ -2,9 +2,9 @@
 {
   "id": "interpretation-service",
   "process_version": "3.1",
-  "status": "ANALYSIS",
-  "cycle": 1,
-  "last_event_id": "561ba309101d4f8fb8d8190937f3a3ae"
+  "status": "ALIGNMENT",
+  "cycle": 2,
+  "last_event_id": "8e1f10f01a484d4da347928ea0993e57"
 }
 ---
 # interpretation-service
