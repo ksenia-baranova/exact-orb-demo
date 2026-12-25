@@ -3,8 +3,8 @@
   "id": "interpretation-service",
   "process_version": "3.1",
   "status": "ANALYSIS",
-  "cycle": 0,
-  "last_event_id": "7d90e163b65a4344a6205ca04691c9d5"
+  "cycle": 1,
+  "last_event_id": "561ba309101d4f8fb8d8190937f3a3ae"
 }
 ---
 # interpretation-service

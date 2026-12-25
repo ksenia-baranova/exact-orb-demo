@@ -17,3 +17,4 @@ docs/development_approach/process/** text eol=lf
 # Точки входа staging исполняются на Linux, в том числе после копирования с Windows.
 scripts/deploy_stage.py text eol=lf
 scripts/run_stage_release.sh text eol=lf
+docs/project_management/changes/interpretation-service/events.jsonl filter=lfs diff=lfs merge=lfs -text

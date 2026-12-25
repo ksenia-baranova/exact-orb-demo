@@ -8,13 +8,13 @@
   "gate": "ANALYSIS",
   "cycle": 0,
   "origin": null,
-  "task_revision": 1,
-  "source_sha": "807c5b82210044c6b924bf26c565924a3b9b68fc",
-  "status": "NEW",
-  "resolution": null,
+  "task_revision": 2,
+  "source_sha": "0c73f73ab837191e0c5e2a793fa55dd70628524d",
+  "status": "DONE",
+  "resolution": "done",
   "status_reason": null,
-  "updated_at": "2026-12-23T12:38:31.189854+00:00",
-  "last_event_id": "7d90e163b65a4344a6205ca04691c9d5",
+  "updated_at": "2026-12-23T22:39:55.436285+00:00",
+  "last_event_id": "b9ca83b124f64ca1b584b2642baa4710",
   "work_ref": {
     "type": "change",
     "path": "docs/project_management/changes/interpretation-service/change.md",
@@ -74,6 +74,38 @@
       "sha": null,
       "id": null,
       "selector": "heading:7. Стоимость и лимиты"
+    },
+    {
+      "type": "document",
+      "path": "docs/development_approach/skills/functional-analyst/SKILL.md",
+      "event_ref": null,
+      "sha": null,
+      "id": null,
+      "selector": "heading:Правила роли"
+    },
+    {
+      "type": "document",
+      "path": "docs/development_approach/skills/functional-analyst/SKILL.md",
+      "event_ref": null,
+      "sha": null,
+      "id": null,
+      "selector": "heading:analysis"
+    },
+    {
+      "type": "document",
+      "path": "docs/development_approach/process/change-process-v3.1.md",
+      "event_ref": null,
+      "sha": null,
+      "id": null,
+      "selector": "heading:4. Основной маршрут"
+    },
+    {
+      "type": "document",
+      "path": "docs/development_approach/process/RUNTIME.md",
+      "event_ref": null,
+      "sha": null,
+      "id": null,
+      "selector": "heading:Запуск изменения"
     }
   ],
   "write_allow": [
@@ -96,11 +128,11 @@
 ---
 # TASK-A-01 — analysis
 
-**Статус:** NEW · **Итог:** —  
-**Обновлено:** 2026-12-23T12:38:31.189854+00:00 · **Ожидание / остановка:** нет
+**Статус:** DONE · **Итог:** done  
+**Обновлено:** 2026-12-23T22:39:55.436285+00:00 · **Ожидание / остановка:** нет
 
 ## Основание и готовность
 docs/project_management/changes/interpretation-service/change.md; профиль analyst-analysis.
 
 ## Результат
-
+К ревью подготовлены шесть требований, общий порт start/cancel и двенадцать сценариев. До утверждения остаются архитектурное согласование проекта ADR-0043 и фиксация уточнений Owner в источнике изменения.

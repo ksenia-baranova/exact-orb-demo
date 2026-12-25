@@ -2,11 +2,7 @@
 {
   "addressed_to": "analyst",
   "blocking": true,
-  "changes_reqs": [
-    "REQ-INTERP-02",
-    "REQ-INTERP-03",
-    "REQ-INTERP-05"
-  ],
+  "changes_reqs": [],
   "id": "DP-D-01",
   "raised_by": "TASK-D-01",
   "reqs": [
@@ -14,7 +10,25 @@
     "REQ-INTERP-03",
     "REQ-INTERP-05"
   ],
-  "status": "OPEN"
+  "status": "ACCEPTED",
+  "registered_decision": {
+    "author": "analyst",
+    "recorded_by": "operator",
+    "recorded_at": "2026-12-25T12:00:54.141253+00:00",
+    "sha": "232ad632da4ddd9a07ab8257a951c302b8ef1927",
+    "choice": "ACCEPTED",
+    "detail": "Для предметных разборов закрепить принятый Owner ключ (chart_id, request_type, канонический subject_ref). Проект ADR-0043 задаёт частичную ревизию ADR-0013/0017 и связанные изменения. До утверждения требований Lead должен согласовать принятие/ревизию архитектурных источников и синхронизировать обзор; правила расчётного кэша и свободного вопроса сохраняются. Источник правила “две попытки всего” — уточнение Owner от 2026-12-23, закреплённое в requirements.md при 9965ee1ca7640aafec916d152ca89214ecb14292 (§ Уточнение Owner — Повторная попытка при неудаче), для REQ-INTERP-03/05. Уточнение связывает источники без изменения выбранного поведения.",
+    "changes_reqs": [],
+    "temporary_rule": null,
+    "return_condition": null,
+    "source_ref": {
+      "id": "DP-D-01",
+      "path": "docs/project_management/changes/interpretation-service/dp/DP-D-01.md",
+      "selector": "whole",
+      "sha": "232ad632da4ddd9a07ab8257a951c302b8ef1927",
+      "type": "dp"
+    }
+  }
 }
 ---
 ## Вопрос
@@ -28,3 +42,17 @@
 ## Предлагаемое разрешение
 
 Оформить явную ревизию или замену затронутых ADR и согласовать обзор требований с постоянным ключом предметного разбора. Сохранить прежние правила для расчётного кэша и свободного вопроса. Закрепить уже записанное уточнение Owner о второй попытке в версии источника и связать его с REQ-INTERP-03/05. После проверки согласованности снять блокировку утверждения. Повторный выбор Owner идентичности не требуется.
+
+<!-- v31:registered-decision -->
+## Зарегистрированное решение
+- author: "analyst"
+- recorded_by: "operator"
+- recorded_at: "2026-12-25T12:00:54.141253+00:00"
+- sha: "232ad632da4ddd9a07ab8257a951c302b8ef1927"
+- choice: "ACCEPTED"
+- detail: "Для предметных разборов закрепить принятый Owner ключ (chart_id, request_type, канонический subject_ref). Проект ADR-0043 задаёт частичную ревизию ADR-0013/0017 и связанные изменения. До утверждения требований Lead должен согласовать принятие/ревизию архитектурных источников и синхронизировать обзор; правила расчётного кэша и свободного вопроса сохраняются. Источник правила “две попытки всего” — уточнение Owner от 2026-12-23, закреплённое в requirements.md при 9965ee1ca7640aafec916d152ca89214ecb14292 (§ Уточнение Owner — Повторная попытка при неудаче), для REQ-INTERP-03/05. Уточнение связывает источники без изменения выбранного поведения."
+- changes_reqs: []
+- temporary_rule: null
+- return_condition: null
+- source_ref: {"id": "DP-D-01", "path": "docs/project_management/changes/interpretation-service/dp/DP-D-01.md", "selector": "whole", "sha": "232ad632da4ddd9a07ab8257a951c302b8ef1927", "type": "dp"}
+<!-- /v31:registered-decision -->
