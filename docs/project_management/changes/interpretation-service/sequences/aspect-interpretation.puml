@@ -53,7 +53,7 @@ loop while operation pending: first attempt or one permitted retry
         Service --> CallerB: same terminal error
     else Reservation granted
         Admission --> Service: reservation
-        Service -> Gateway: complete(prompt, system, max_tokens ≤ 3000)
+        Service -> Gateway: complete(prompt, system, max_tokens=3000)
         alt Gateway rejects or fails before returning text
             Gateway --> Service: typed gateway failure
             Service -> Admission: cancel unconsumed reservation
@@ -69,7 +69,7 @@ loop while operation pending: first attempt or one permitted retry
             end
         else Gateway returns text and usage/cost
             Gateway --> Service: text + model + nullable usage/cost
-            Service -> Guard: validate response constraints
+            Service -> Guard: validate content; 180–250 words is a target
             Guard --> Service: accepted text or typed rejection
             Service -> Admission: commit actual generation cost
             alt OutputGuard rejects the text
@@ -79,8 +79,8 @@ loop while operation pending: first attempt or one permitted retry
                     Service --> CallerA: typed output error
                     Service --> CallerB: same terminal error
                 end
-            else Output accepted
-                Service -> Store: persist ready record + metrics
+            else Content accepted (including 179/251 words or unknown tokens_out)
+                Service -> Store: persist ready record + metrics (missing tokens_out = null)
                 alt Permanent write succeeds
                     Store --> Service: stored
                     Service --> CallerA: ready text + stored metadata

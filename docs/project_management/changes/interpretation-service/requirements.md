@@ -13,10 +13,10 @@
 | Требование | Основание | Acceptance | Sequence path | Проверка |
 | --- | --- | --- | --- | --- |
 | REQ-INTERP-01 | Owner request; ADR-0006, ADR-0018, ADR-0020 | AS-INTERP-01, AS-INTERP-08, AS-INTERP-10 | `aspect-interpretation.puml`: cache miss, prompt/evidence, typed errors | analyst-analysis/criteria: one selected aspect, typed input and prompt errors |
-| REQ-INTERP-02 | Owner identity decision; ADR-0013, ADR-0017 | AS-INTERP-03, AS-INTERP-05, AS-INTERP-06 | `aspect-interpretation.puml`: reopen ready interpretation | analyst-analysis/criteria: stable key, cache hit, unchanged original result |
-| REQ-INTERP-03 | Owner concurrency/retry decisions; ADR-0013; [one-process local HTTP runbook](../../../runbooks/http_api_local_https.md) | AS-INTERP-02, AS-INTERP-04, AS-INTERP-09 | `aspect-interpretation.puml`: cache miss, same-key join, two-attempt loop | analyst-analysis/criteria: single-flight and maximum two attempts |
-| REQ-INTERP-04 | Owner request; overview §4.11 | AS-INTERP-01, AS-INTERP-08 | `aspect-interpretation.puml`: Gateway response and OutputGuard | analyst-analysis/criteria: content grounded in supplied chart data |
-| REQ-INTERP-05 | Owner persistence/metrics decisions; ADR-0013 | AS-INTERP-03, AS-INTERP-07, AS-INTERP-09 | `aspect-interpretation.puml`: admission, Gateway response, persistence, retry | analyst-analysis/criteria: immutable ready record, nullable usage, charged attempts |
+| REQ-INTERP-02 | Owner identity decision; [DP-D-01](dp/DP-D-01.md); ADR-0013, ADR-0017 | AS-INTERP-03, AS-INTERP-05, AS-INTERP-06 | `aspect-interpretation.puml`: reopen ready interpretation | analyst-analysis/criteria: stable key, cache hit, unchanged original result |
+| REQ-INTERP-03 | Owner concurrency decision; [уточнение Owner о двух попытках](#уточнение-owner--повторная-попытка-при-неудаче) от 2026-12-23 @ `9965ee1ca7640aafec916d152ca89214ecb14292`; ADR-0013; [one-process local HTTP runbook](../../../runbooks/http_api_local_https.md) | AS-INTERP-02, AS-INTERP-04, AS-INTERP-09 | `aspect-interpretation.puml`: cache miss, same-key join, two-attempt loop | analyst-analysis/criteria: single-flight and maximum two attempts |
+| REQ-INTERP-04 | Owner request; [ответ Owner по DP-T-01](dp/DP-T-01.md#зарегистрированное-решение) @ `232ad632da4ddd9a07ab8257a951c302b8ef1927`; overview §4.11 | AS-INTERP-01, AS-INTERP-07, AS-INTERP-08, AS-INTERP-09 | `aspect-interpretation.puml`: Gateway response and OutputGuard | analyst-analysis/criteria: content grounded in supplied chart data |
+| REQ-INTERP-05 | Owner persistence/metrics decisions; [ответ Owner по DP-T-01](dp/DP-T-01.md#зарегистрированное-решение) @ `232ad632da4ddd9a07ab8257a951c302b8ef1927`; ADR-0013 | AS-INTERP-03, AS-INTERP-07, AS-INTERP-09 | `aspect-interpretation.puml`: admission, Gateway response, persistence, retry | analyst-analysis/criteria: immutable ready record, nullable usage, charged attempts |
 | REQ-INTERP-06 | Решение Owner о кнопке «Стоп» в двух вкладках, требования к сессии §7.4 | AS-INTERP-11, AS-INTERP-12 | [Остановка общей генерации](sequences/cancel-interpretation.puml) | Оба вызова получают один терминальный исход, поздняя отмена безопасна |
 
 `analyst-analysis/criteria` is the registered profile check; it has no command argv and is a documentary/role check. The sequence describes observable component handoffs and outcomes; it does not prescribe internal implementation. The ADR conflict in FIND-A-01 remains for Lead resolution before approval of the permanent-key behaviour.
@@ -58,11 +58,11 @@ acceptance_refs: [AS-INTERP-01, AS-INTERP-02, AS-INTERP-03, AS-INTERP-05, AS-INT
 
 При наличии готового generation record сервис возвращает исходный сохранённый текст и его исходные метаданные без вызова LLM, резервации бюджета или перезаписи. Lookup выполняется до разрешения новой версии prompt recipe.
 
-**Конфликт действующих ADR:** ADR-0017 задаёт preset cache key через artifact keys, recipe version, topic и focus; ADR-0013 дополнительно включает `calculation_key` и model. Требуемая Owner identity этому противоречит. Это требование фиксирует подтверждённое поведение Owner, но не отменяет ADR: до утверждения требований Lead должен согласовать ревизию/замену обоих затронутых ADR и границу между calculation identity и interpretation identity.
+**Конфликт действующих ADR:** ADR-0017 задаёт preset cache key через artifact keys, recipe version, topic и focus; ADR-0013 дополнительно включает `calculation_key` и model. Требуемая Owner identity этому противоречит. По [DP-D-01](dp/DP-D-01.md) до утверждения требований Lead согласует частичную ревизию этих правил по [проекту ADR-0043](contracts/0043-interpretation-context-and-storage.md#область-ревизии-при-принятии) и согласует с ней обзор требований. Для расчётного кэша сохраняется calculation identity, для свободного вопроса — сессионная область. До принятия ревизии действуют прежние ADR.
 
 ## REQ-INTERP-03 — Одна генерация для параллельных вызовов
 action: ADD
-source: Owner request и уточнение о конкурентном вызове @ `9f8acfc6f5fff85e9fe0ffd4e59dcaca6f07d9b4`; Owner clarification in this task (2026-12-23); ADR-0013 и local HTTP runbook §1–3 @ `0c73f73ab837191e0c5e2a793fa55dd70628524d`
+source: Owner request и уточнение о конкурентном вызове @ `9f8acfc6f5fff85e9fe0ffd4e59dcaca6f07d9b4`; [уточнение Owner о двух попытках](#уточнение-owner--повторная-попытка-при-неудаче) от 2026-12-23 @ `9965ee1ca7640aafec916d152ca89214ecb14292`; ADR-0013 и local HTTP runbook §1–3 @ `0c73f73ab837191e0c5e2a793fa55dd70628524d`
 goal: `interpretation-service`
 priority: P1
 target: docs/requirements/current/interpretation/aspect-interpretation.md#req-interp-03
@@ -77,22 +77,22 @@ acceptance_refs: [AS-INTERP-02, AS-INTERP-04, AS-INTERP-09, AS-INTERP-11]
 
 ## REQ-INTERP-04 — Содержание персонального разбора
 action: ADD
-source: Owner request @ `9f8acfc6f5fff85e9fe0ffd4e59dcaca6f07d9b4`; overview §4.11 @ `0c73f73ab837191e0c5e2a793fa55dd70628524d`
+source: Owner request @ `9f8acfc6f5fff85e9fe0ffd4e59dcaca6f07d9b4`; [ответ Owner по DP-T-01](dp/DP-T-01.md#зарегистрированное-решение) @ `232ad632da4ddd9a07ab8257a951c302b8ef1927`; overview §4.11 @ `0c73f73ab837191e0c5e2a793fa55dd70628524d`
 goal: `interpretation-service`
 priority: P1
 target: docs/requirements/current/interpretation/aspect-interpretation.md#req-interp-04
 contract_refs: [CONTRACT-INTERP-01]
-acceptance_refs: [AS-INTERP-01, AS-INTERP-08]
+acceptance_refs: [AS-INTERP-01, AS-INTERP-07, AS-INTERP-08, AS-INTERP-09]
 
 При отсутствии записи сервис формирует разбор выбранного аспекта из трёх частей: общее значение, особенности аспекта в этой карте и один-два примера возможных проявлений в жизни. Каждый пример опирается на конкретные переданные факты карты.
 
 При применимости текст учитывает знаки и дома обоих участников, связанные аспекты и роль выбранной связи в конфигурации карты. Термин, необходимый начинающему читателю, получает короткое объяснение при первом упоминании. Утверждения строятся на переданных данных карты; отсутствие данных не восполняется выдуманным положением, аспектом или конфигурацией. Внешний поиск не выполняется.
 
-Целевой объём готового текста — 180–250 слов; верхний предел — 3000 токенов. Эти требования относятся к сохранённому пользовательскому тексту, а не к системной и служебной части prompt.
+При каждом обращении к Gateway за разбором аспекта InterpretationService передаёт обязательный параметр `max_tokens=3000`. Gateway ограничивает им генерацию ответа. Рецепт задаёт целевой объём текста 180–250 слов. Содержательно корректный текст за пределами этого диапазона проходит проверку и сохраняется с первой успешной попытки. Само отклонение от цели не запускает повторную генерацию.
 
 ## REQ-INTERP-05 — Сохранение текста и метрик генерации
 action: ADD
-source: Owner request и ответы о неизвестных метриках/сохранении @ `9f8acfc6f5fff85e9fe0ffd4e59dcaca6f07d9b4`; Owner clarification in this task (2026-12-23); ADR-0013 @ `0c73f73ab837191e0c5e2a793fa55dd70628524d`
+source: Owner request и ответы о неизвестных метриках/сохранении @ `9f8acfc6f5fff85e9fe0ffd4e59dcaca6f07d9b4`; [уточнение Owner о двух попытках](#уточнение-owner--повторная-попытка-при-неудаче) от 2026-12-23 @ `9965ee1ca7640aafec916d152ca89214ecb14292`; [ответ Owner по DP-T-01](dp/DP-T-01.md#зарегистрированное-решение) @ `232ad632da4ddd9a07ab8257a951c302b8ef1927`; ADR-0013 @ `0c73f73ab837191e0c5e2a793fa55dd70628524d`
 goal: `interpretation-service`
 priority: P1
 target: docs/requirements/current/interpretation/aspect-interpretation.md#req-interp-05
@@ -101,7 +101,7 @@ acceptance_refs: [AS-INTERP-01, AS-INTERP-03, AS-INTERP-07, AS-INTERP-09]
 
 Успешная генерация сохраняется в постоянном хранилище до того, как сервис возвращает результат как готовый. Generation record связывает interpretation identity с исходным текстом и фактическими метаданными генерации: prompt id и использованной версией рецепта, моделью, временем генерации, входными и выходными токенами и стоимостью в USD.
 
-Если Gateway не сообщает отдельную метрику, соответствующее поле сохраняется явно пустым (`null`); отсутствие метрики не отменяет сохранение текста и не подменяется нулём. Cache hit возвращает исходные сохранённые значения и не создаёт новый расход. На cache miss сервис проходит действующий admission/budget контракт: резервирует бюджет перед вызовом LLM, отменяет резерв при отказе до фактической генерации и подтверждает уже понесённую стоимость после ответа Gateway, даже если последующая запись текста завершилась ошибкой.
+Если Gateway не сообщает отдельную метрику, соответствующее поле сохраняется как `null`. В частности, при отсутствии `tokens_out` сервис сохраняет содержательно корректный ответ с `tokens_out=null`. Лимит запроса `max_tokens` задаёт потолок генерации и не подставляется в метаданные как фактический расход. Cache hit возвращает исходные сохранённые значения и не создаёт новый расход. На cache miss сервис проходит действующий admission/budget контракт: резервирует бюджет перед вызовом LLM, отменяет резерв при отказе до фактической генерации и подтверждает уже понесённую стоимость после ответа Gateway, даже если последующая запись текста завершилась ошибкой.
 
 Если первая генерация вернула текст, но постоянная запись не удалась, сервис не возвращает этот несохранённый текст как готовый результат и не создаёт готовую запись. В том же вызове сервис делает вторую попытку; UI/вызывающий слой может показывать состояние ожидания, пока порт не вернул терминальный результат. Если вторая попытка успешно сохраняет текст, текущий вызов возвращает именно второй сохранённый текст. Если вторая попытка неудачна, порт возвращает типизированную ошибку; следующая генерация допускается только после нового запроса пользователя. Для каждого ответа Gateway с неизвестными или известными затратами admission подтверждается согласно фактическим метрикам, даже если сохранение текста завершилось ошибкой.
 
@@ -190,7 +190,7 @@ target: docs/requirements/current/interpretation/aspect-interpretation.md#contra
 
 ### Согласование с существующими компонентами
 
-До LLM сервис применяет существующие `AdmissionControl.reserve → commit | cancel` правила ADR-0013. Пайплайн не переносится в Application Orchestrator или Agent Runtime (ADR-0006/0020). Вызов Gateway использует его нормализованный ответ, где `tokens_in`, `tokens_out` и `cost_usd` могут быть `null`; streaming не подразумевается текущим Gateway. Для free-form query действует отдельный слот `AuthorizedInterpretationQuery` по ADR-0018; данный preset запрос не вводит произвольный текст в planning/execution path.
+До LLM сервис применяет существующие `AdmissionControl.reserve → commit | cancel` правила ADR-0013. Пайплайн не переносится в Application Orchestrator или Agent Runtime (ADR-0006/0020). При каждом вызове LLM Gateway сервис указывает обязательное поле `max_tokens` (целое положительное число, для `natal_aspect` ровно `3000`). Оно ограничивает число токенов ответа на стороне генерации. Вызов Gateway использует его нормализованный ответ, где `tokens_in`, `tokens_out` и `cost_usd` могут быть `null`; streaming не подразумевается текущим Gateway. Для free-form query действует отдельный слот `AuthorizedInterpretationQuery` по ADR-0018; данный preset запрос не вводит произвольный текст в planning/execution path.
 
 ### Наблюдаемость
 
@@ -272,24 +272,24 @@ target: docs/requirements/current/interpretation/aspect-interpretation.md#contra
 **Request / action:** запросить аспект.
 **Expected response:** сохранённый текст возвращается как ready.
 **Expected state:** соответствующие `tokens_in`, `tokens_out` или `cost_usd` сохранены как `null`, остальные полученные значения сохранены.
-**Observability:** Gateway outcome и отсутствие метрик различимы от нулевых значений.
-**Negative control:** неизвестная метрика не превращается в `0` и не блокирует сохранение текста.
+**Observability:** у фактического запроса аспекта в Gateway указан `max_tokens=3000`. При отсутствующем `tokens_out` в сохранённых и возвращённых метаданных видно `null`.
+**Negative control:** при отсутствующем `tokens_out` сделан один вызов Gateway. При переданном значении `tokens_out` сохраняется фактическое число, включая ноль.
 
 ### AS-INTERP-08 — Текст для начинающего основан на карте
 
 **Preconditions:** chart data содержит участников в знаках/домах, связанные аспекты и конфигурацию, к которой относится выбранный аспект.
 **Request / action:** выполнить cache miss.
-**Expected response:** три части объясняют значение, персональные особенности и 1–2 возможных проявления с указанием оснований в данных; новые термины объяснены при первом употреблении; текст в целевом диапазоне 180–250 слов и не превышает 3000 токенов.
+**Expected response:** три части объясняют значение, персональные особенности и 1–2 возможных проявления с указанием оснований в данных; новые термины объяснены при первом употреблении. Целевой объём текста — 180–250 слов.
 **Expected state:** сохранён один текст для выбранной identity.
 **Observability:** генерация относится только к одной identity; внешнего retrieval нет.
-**Negative control:** аспект, не входящий в данные карты, возвращает typed input error и не обращается к LLM.
+**Negative control:** повторить на отдельных промахах с содержательно корректным ответом на 179 и на 251 слово. В каждом случае ответ сохраняется и возвращается после единственного вызова Gateway с `max_tokens=3000`. Аспект, отсутствующий в карте, по-прежнему даёт typed input error до вызова LLM.
 
 ### AS-INTERP-09 — Одна повторная попытка после ошибки генерации или записи
 
 **Preconditions:** cache miss; управляемый Gateway/store позволяет завершить первую попытку отказом и отдельно задать исход второй.
-**Request / action:** вызвать порт один раз; первая попытка возвращает ошибку Gateway, неприемлемый текст либо отказ постоянной записи.
+**Request / action:** вызвать порт один раз. Первая попытка завершается ошибкой Gateway, отклонением неприемлемого текста (например, пустого ответа) либо отказом постоянной записи. Отклонение от целевого объёма само по себе и неизвестный `tokens_out` не являются такими ошибками.
 **Expected response:** тот же вызов остаётся ожидающим во время одной второй попытки. При успешной записи второй генерации он возвращает второй сохранённый текст; при второй неудаче возвращает типизированную ошибку.
-**Expected state:** не более двух Gateway calls в рамках исходного запроса; нет ready записи после неудачи первой попытки; после двух неудач третьего вызова Gateway нет. Неперсистированный текст не возвращается как ready.
+**Expected state:** при повторе оба запроса аспекта в Gateway содержат `max_tokens=3000`. В рамках исходного запроса допускаются всего две попытки. После неудачной попытки готовая запись отсутствует. После двух ошибок новая попытка возможна только по новому запросу пользователя. Неперсистированный текст не возвращается как ready.
 **Observability:** первая ошибка, warning-событие `interpretation_retry`, вторая попытка и терминальный результат связаны с run/correlation; каждый фактический ответ Gateway отражён в admission метриках.
 **Negative control:** после двух неудач не происходит автоматического третьего вызова; новая пара попыток возможна только после отдельного запроса пользователя. Уже сохранённый результат читается без повтора.
 
@@ -331,14 +331,14 @@ target: docs/requirements/current/interpretation/aspect-interpretation.md#contra
 - **Action:** рассмотреть [ADR-0043](contracts/0043-interpretation-context-and-storage.md) до утверждения требований. Проект указывает затронутые правила ключа и срока хранения, границу отбора фактов и владельца постоянной записи.
 - **Status:** open; Owner не требуется повторно выбирать уже зафиксированную семантику.
 
-### FIND-A-02 — Новая retry-семантика ещё не закреплена в pinned intake source
+### FIND-A-02 — Источник уточнения о двух попытках
 
 - **Severity/type:** source consistency / Lead handoff.
 - **Evidence:** текущий pinned запрос и `change.md` разрешают последующему вызову повторную генерацию после ошибки постоянного сохранения, но не задают максимум двух попыток и ожидание второй попытки в том же вызове. Owner уточнил в этом Analyst task 2026-12-23: максимум две генерации на один запрос; после первой ошибки ждём вторую в том же вызове; после второй новая пара возможна только по новому запросу пользователя.
-- **Impact:** требования ниже отражают последнее прямое решение Owner, но карточка `work_ref` пока указывает на более раннюю формулировку. До утверждения Lead должен включить уточнение в change/intake source и зафиксировать новую версию источника.
+- **Источник для REQ-INTERP-03/05:** [уточнение Owner о двух попытках](#уточнение-owner--повторная-попытка-при-неудаче) от 2026-12-23 @ `9965ee1ca7640aafec916d152ca89214ecb14292`. В этой версии документа указаны автор, дата, предел двух генераций и исход каждой попытки.
 - **Owner:** Technical Change Lead / Manager.
-- **Action:** синхронизировать change-level source до approval; не менять назначенную Analyst базу задним числом.
-- **Status:** open.
+- **Action:** при подготовке change к утверждению Manager привязывает эту версию уточнения к источникам change. Исходная карточка intake остаётся исторической записью.
+- **Status:** источник требований закреплён по [DP-D-01](dp/DP-D-01.md). Сверка ссылок в change остаётся у Manager перед утверждением.
 
 ### Уточнение Owner — Повторная попытка при неудаче
 
