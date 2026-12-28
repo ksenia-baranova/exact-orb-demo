@@ -1,113 +1,177 @@
 @startuml
-title CONTRACT-INTERP-01 — готовая запись, cache miss и параллельный вызов
+title CONTRACT-INTERP-01 — чтение, генерация и запись в таблицы SQLite
 hide footbox
+' Requirements: ../requirements.md — REQ-INTERP-01..05/07, CONTRACT-INTERP-01
+' Storage: ../plans/storage_schema.md; DDL: ../plans/storage_schema.sql
+' Target: docs/sequence_diagrams/interpretation/aspect-interpretation.puml
 
-actor "Handler / Agent Tool A" as CallerA
-actor "Handler / Agent Tool B" as CallerB
-participant "InterpretationService" as Service
-database "Permanent Interpretation Store" as Store
-participant "PromptRegistry" as Recipes
-participant "PromptBuilder" as Builder
-participant "AdmissionControl" as Admission
-participant "LLM Gateway" as Gateway
-participant "OutputGuard" as Guard
+actor "Хендлер / инструмент A" as A
+actor "Хендлер / инструмент B" as B
+participant InterpretationService as S
+participant PromptRegistry as R
+participant PromptBuilder as P
+participant AdmissionControl as Budget
+participant "LLM Gateway" as G
+participant OutputGuard as V
+database "SQLite через адаптеры" as DB
 
-note over CallerA, Guard
-REQ-INTERP-01..05; CONTRACT-INTERP-01
-Correlation: one run_id per caller; same interpretation identity is shared.
+note over S, DB
+K = (chart_id, request_type, canonical subject_ref).
+O = общая операция; n = номер попытки 1 или 2.
+Все UPDATE ограничены O, (O,n) или ID его резерва;
+стрелки SQL показывают действия адаптеров, а не готовые запросы.
+Схема подготовлена заранее; schema_migrations не меняется на запросе.
+Служебные записи ниже показаны с подтверждённым COMMIT.
+Отказ записи самого учёта — открытый исход программной поставки;
+его нельзя считать успехом или автоматически разрешённым повтором.
 end note
 
-== Reopen a ready interpretation ==
-CallerA -> CallerA: assemble context from published chart facts
-CallerA -> Service: start(request_id A, natal_aspect, chart_id, subject_ref, context, run_id)
-Service -> Store: lookup(chart_id, request_type, canonical subject_ref)
-Store --> Service: ready generation record
-Service --> CallerA: original text + original metadata
-note over Service, Admission
-Cache hit: no prompt lookup, budget reservation, Gateway call or write.
+ref over S, DB
+До пользовательских запросов: prompt-registry.puml.
+PromptRegistry загрузил из БД выбранные (prompt_id, recipe_version)
+и зависимости; снимок и конфигурация неизменяемы до следующего startup.
+end ref
+
+== Повторное открытие ==
+A -> A: Собрать контекст из опубликованных фактов карты
+A -> S: start(A1, request_type, chart_id, subject_ref, context, run_id)
+S -> S: Проверить вход и канонизировать K
+S -> DB: SELECT interpretations WHERE key = K
+DB --> S: Исходный текст и снимок метаданных
+S --> A: ready — сохранённый результат
+note over S, DB
+Нет INSERT/UPDATE, обращения к рецепту, резерва бюджета или Gateway.
+Не читаются prompts/prompt_versions; возвращается версия сохранённого текста.
+Ошибка чтения не считается miss и завершается до оплаты.
 end note
 
-== Cache miss with a concurrent same-key request ==
-CallerA -> CallerA: assemble context for the selected aspect
-CallerA -> Service: start(request_id A, prepared context)
-Service -> Store: lookup(chart_id, request_type, canonical subject_ref)
-Store --> Service: miss
-Service -> Service: establish one in-flight generation
-CallerB -> CallerB: assemble context for the same selected aspect
-CallerB -> Service: start(request_id B, same key, own run_id)
-Service -> Service: join and await the existing generation
-note over CallerB, Service
-CallerB remains pending in this call; it does not receive a terminal
-"generating" response and does not trigger a second Gateway call.
+== Новый разбор и присоединение второй вкладки ==
+A -> A: Собрать контекст выбранного аспекта
+A -> S: start(A2, K, подготовленный контекст)
+S -> S: Проверить вход
+S -> DB: SELECT interpretations WHERE key = K
+DB --> S: miss
+critical Координация одного K внутри процесса
+    S -> DB: Повторный SELECT interpretations WHERE key = K
+    DB --> S: Повторный miss
+    S -> S: Создать общую операцию O
+    S -> DB: INSERT interpretation_operations\n(O, K, initiator_request_id, run_id, state=active, created_at_us,\nprompt_id=NULL, recipe_version=NULL)
+    DB --> S: COMMIT подтверждён
+end
+B -> B: Собрать контекст того же аспекта
+B -> S: start(B1, K, собственный run_id)
+S -> S: Присоединить B1 к O без новых строк и резерва
+note over A, S
+Оба start ждут в своих вызовах. Терминального generating нет.
+Если повторное чтение обнаружило ready, вернуть его без создания O.
+Single-flight обеспечивает координатор, не уникальность таблицы.
 end note
 
-Service -> Recipes: resolve configured recipe for request_type
-Recipes --> Service: recipe + content version
-Service -> Builder: build prompt from recipe + validated handler context
-Builder --> Service: prompt bundle
-loop while operation pending: first attempt or one permitted retry
-    Service -> Admission: reserve preset_interpretation budget
-    alt Admission refuses before Gateway call
-        Admission --> Service: typed budget refusal
-        Service --> CallerA: typed budget error
-        Service --> CallerB: same terminal error
-    else Reservation granted
-        Admission --> Service: reservation
-        Service -> Gateway: complete(prompt, system, max_tokens=3000)
-        alt Gateway rejects or fails before returning text
-            Gateway --> Service: typed gateway failure
-            Service -> Admission: cancel unconsumed reservation
-            alt First attempt failed
-                Service -> Service: log warning interpretation_retry
-            else Second attempt failed
-                Service --> CallerA: typed generation error
-                Service --> CallerB: same terminal error
-                note over Service, Store
-                No ready record is stored. No third attempt starts
-                until a new explicit user request.
+S -> R: resolve(config[request_type].prompt_id, recipe_version)
+R -> R: Найти точную пару в неизменяемом startup-снимке\nБез latest, файлового fallback и записи в БД
+alt Рецепт недоступен
+    R --> S: recipe_unavailable
+    S -> DB: UPDATE interpretation_operations\nSET state=failed, finished_at_us WHERE operation_id=O; COMMIT
+    S --> A: recipe_unavailable
+    S --> B: Та же ошибка
+else Рецепт получен
+    R --> S: Рецепт P/V и зафиксированные зависимости
+    S -> DB: UPDATE interpretation_operations SET prompt_id=P, recipe_version=V\nWHERE operation_id=O AND prompt_id IS NULL AND recipe_version IS NULL;\nпроверить rowcount=1; COMMIT
+    DB --> S: Пара P/V зафиксирована; FK на prompt_versions
+    S -> P: Собрать промпт из рецепта и проверенного контекста
+    P --> S: Промпт
+    loop Пока O активна — максимум две попытки
+        S -> DB: INSERT interpretation_attempts\n(O, n, prompt_id, recipe_version, requested_model, max_tokens=3000,\ngateway_state=not_dispatched, outcome=pending, created_at_us); COMMIT
+        note over S, DB: Пара P/V берётся из O; составной FK запрещает другую версию
+        S -> Budget: reserve(O, n, preset_interpretation)
+        Budget -> DB: BEGIN IMMEDIATE; проверить доступный бюджет
+        alt Допуск отклонён
+            Budget -> DB: ROLLBACK; резерв не создан
+            Budget --> S: admission_denied
+            S -> DB: UPDATE interpretation_attempts SET outcome=admission_denied;\nUPDATE interpretation_operations SET state=failed, finished_at_us; COMMIT
+            S --> A: admission_denied
+            S --> B: Та же терминальная ошибка
+        else Допуск разрешён
+            Budget -> DB: INSERT admission_reservations\n(reservation_id, O, n, budget_subject_id, reserved_cost_usd,\nstate=reserved, created_at_us, lease_expires_at_us); COMMIT
+            DB --> Budget: Резерв сохранён
+            Budget --> S: reservation_id
+            S -> DB: UPDATE interpretation_attempts\nSET gateway_state=in_flight, dispatched_at_us WHERE (O,n); COMMIT
+            S -> G: complete(prompt, max_tokens=3000, retries=0)
+            alt Gateway вернул ошибку
+                G --> S: Типизированный отказ
+                S -> Budget: Учесть исход (O,n); отменить неиспользованный резерв
+                Budget -> DB: Транзакция учёта: UPDATE interpretation_attempts\nSET gateway_state=error, outcome=generation_failed, метрики;\nUPDATE admission_reservations SET state=cancelled, settled_at_us\nдля подтверждённо неиспользованного резерва; COMMIT
+                Budget --> S: Учёт подтверждён
+                note over Budget, DB
+Неизвестный расход хранится NULL, не нулём.
+Неизвестный платный исход не доказывает неиспользование резерва;
+его бюджетная политика остаётся открытой в проекте схемы.
                 end note
-            end
-        else Gateway returns text and usage/cost
-            Gateway --> Service: text + model + nullable usage/cost
-            Service -> Guard: validate content; 180–250 words is a target
-            Guard --> Service: accepted text or typed rejection
-            Service -> Admission: commit actual generation cost
-            alt OutputGuard rejects the text
-                alt First attempt failed
-                    Service -> Service: log warning interpretation_retry
-                else Second attempt failed
-                    Service --> CallerA: typed output error
-                    Service --> CallerB: same terminal error
-                end
-            else Content accepted (including 179/251 words or unknown tokens_out)
-                Service -> Store: persist ready record + metrics (missing tokens_out = null)
-                alt Permanent write succeeds
-                    Store --> Service: stored
-                    Service --> CallerA: ready text + stored metadata
-                    Service --> CallerB: same ready text + same metadata
-                else Permanent write fails
-                    Store --> Service: typed persistence failure
-                    alt First attempt failed
-                        Service -> Service: log warning interpretation_retry
-                    else Second attempt failed
-                        Service --> CallerA: typed persistence error
-                        Service --> CallerB: same terminal error
-                        note over Service, Store
-                        Unsaved text is not returned as ready.
-                        No third attempt starts until a new explicit request.
-                        end note
+                S -> S: Ошибка попытки — generation_failed
+            else Получены текст и метрики
+                G --> S: Текст, модель, tokens_in/out, cost_usd (nullable)
+                S -> V: Проверить содержимое; 180–250 слов — цель
+                V --> S: Принять или отклонить
+                S -> Budget: commit(O,n, ответ и фактические метрики)
+                Budget -> DB: BEGIN IMMEDIATE; UPDATE interpretation_attempts\nSET gateway_state=response, response_model, response_received_at_us,\ntokens_in, tokens_out, cost_usd, outcome=pending/output_rejected;\nUPDATE admission_reservations SET state=committed, settled_at_us; COMMIT
+                DB --> Budget: Метрики и закрытие резерва сохранены
+                Budget --> S: Учёт подтверждён, в том числе при NULL
+                alt Текст отклонён
+                    S -> S: Ошибка попытки — output_rejected
+                else Текст принят
+                    note over S, DB
+179/251 слова и неизвестные метрики не требуют повтора.
+Учёт уже закоммичен отдельно; откат текста его не отменяет.
+                    end note
+                    critical Запись сериализована с cancel для O
+                        S -> DB: BEGIN IMMEDIATE; сверить O, (O,n), K и победителя отмены;\nINSERT interpretations (K, text, source_operation_id, source_attempt_no,\nснимок prompt/model/time/usage/cost) ON CONFLICT(K) DO NOTHING;\nSELECT interpretations(K);\nпри собственной вставке UPDATE interpretation_attempts SET outcome=saved;\nUPDATE interpretation_operations SET state=ready, finished_at_us; COMMIT
+                        alt COMMIT подтверждён
+                            DB --> S: Фактически сохранённый разбор
+                        else Запись не подтверждена
+                            DB --> S: Отказ записи или неизвестный исход commit
+                            S -> DB: Завершить исходную транзакцию;\nSELECT interpretations(K) новым соединением
+                            DB --> S: Найдено / подтверждённо отсутствует / ошибка чтения
+                        end
                     end
+                    alt Готовая запись подтверждена
+                        S --> A: ready — исходный текст и снимок метаданных
+                        S --> B: Тот же сохранённый результат
+                    else Подтверждено отсутствие записи
+                        S -> DB: UPDATE interpretation_attempts\nSET outcome=storage_failed WHERE (O,n); COMMIT
+                        S -> S: Ошибка попытки — storage_failed
+                    else Проверочное чтение не установило исход
+                        S --> A: storage_failed — без новой оплаты
+                        S --> B: Та же ошибка; повтор этой операции прекращён
+                    end
+                end
+            end
+            opt Известная ошибка попытки и O ещё активна
+                alt n = 1
+                    S -> S: WARNING interpretation_retry; следующая попытка n=2
+                else n = 2
+                    S -> DB: UPDATE interpretation_operations\nSET state=failed, finished_at_us WHERE operation_id=O; COMMIT
+                    S --> A: generation_failed / output_rejected / storage_failed
+                    S --> B: Та же терминальная ошибка
                 end
             end
         end
     end
 end
 
-note over Service, Gateway
-Coordination events are logged at their owning boundary with run_id.
-Gateway retains its existing llm_call event; service does not duplicate it.
-The caller may expose its pending/loading state while this synchronous port
-call remains open; that UI state is outside the service contract.
+note over S, DB
+После терминального исхода цикл не продолжается. Новая пара попыток —
+только по новому запросу и с новым operation_id.
+Unique conflict не заменяет исходный текст или его метаданные.
+Публикация V2 не меняет P/V операции и обеих её попыток.
+FK готового разбора сохраняет версию исходной попытки.
+Явная отмена в любой точке — cancel-interpretation.puml;
+победившая отмена запрещает транзакцию публикации и повтор.
 end note
-
+note over S, G
+run_id каждого caller + operation_id/attempt_no связывают журнал.
+Сервис пишет interpretation_request/lookup/recipe/singleflight/admission/
+persist/retry/result; retry — WARNING. Gateway владеет llm_call.
+SQL выполняется через адаптеры; повторный лог того же перехода не нужен.
+Сетевая генерация выполняется вне SQLite-транзакции.
+end note
 @enduml

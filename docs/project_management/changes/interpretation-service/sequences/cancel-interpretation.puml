@@ -1,37 +1,111 @@
 @startuml
-title REQ-INTERP-06 / CONTRACT-INTERP-01 — «Стоп» при общей генерации
+title REQ-INTERP-06 / CONTRACT-INTERP-01 — отмена и постоянный учёт расходов
 hide footbox
+' Requirements: ../requirements.md — REQ-INTERP-03/05/06/07, CONTRACT-INTERP-01
+' Storage: ../plans/storage_schema.md; DDL: ../plans/storage_schema.sql
+' Target: docs/sequence_diagrams/interpretation/cancel-interpretation.puml
+
 actor "Хендлер вкладки A" as A
 actor "Хендлер вкладки B" as B
 participant InterpretationService as S
 participant "LLM Gateway" as G
-database "Хранилище разборов" as Store
 participant AdmissionControl as Budget
+database "SQLite через адаптеры" as DB
 
-A -> S: start(request_id=A1, предмет K)
-S -> G: генерация после проверки хранилища и резерва бюджета
-B -> S: start(request_id=B1, тот же предмет K)
-S -> S: присоединить B1 к общей операции
+A -> S: start(A1, предмет K)
+ref over S, DB
+Подготовка по aspect-interpretation.puml:
+miss, INSERT interpretation_operations(O, state=active),
+resolve P/V из startup-снимка БД и фиксация P/V в операции,
+INSERT interpretation_attempts(O,n), INSERT admission_reservations;
+attempt.gateway_state=in_flight до отправки в Gateway.
+end ref
+note over S, DB
+Операция и все попытки связаны с одной prompt_versions(P,V).
+Cancel не читает реестр, не выбирает новую версию и не пишет prompts/prompt_versions.
+Если отмена принята до первой попытки, попытка и резерв не создаются.
+end note
+S -> G: complete(prompt, max_tokens=3000, retries=0)
+B -> S: start(B1, тот же предмет K)
+S -> S: Присоединить B1 к O; никаких новых строк попыток/резервов
 B -> S: cancel(target_request_id=B1, run_id команды)
-alt Остановка принята до сохранения
-  S -> S: завершить общую операцию, исключить повтор
-  opt Gateway поддерживает остановку активного вызова
-    S -> G: прервать активный вызов
-  end
-  S --> B: ответ на cancel — cancelled
-  S --> A: результат start(A1) — cancelled
-  S --> B: результат start(B1) — cancelled
-  opt Поздний результат или сведения об использовании
-    G --> S: завершение вызова
-  end
-  S -> Budget: учесть фактический расход, освободить остаток
-  note over S, Store: поздний текст не становится готовой записью
-  B -> S: повторный cancel(B1)
-  S --> B: not_active
-else Сохранение уже завершилось к моменту обработки cancel
-  note over S, Store: готовый разбор уже записан
-  S --> B: ответ на cancel — not_active
-  S --> A: результат start(A1) — ready
-  S --> B: результат start(B1) — ready
+S -> S: Найти O по B1 в доверенном контексте сессии
+
+alt Цель неизвестна, недоступна сессии или уже завершена
+    S --> B: not_active — без записей в БД
+else Цель связана с активной операцией
+    critical Один победитель cancel/persist для O, без ожидания Gateway
+        S -> S: Дождаться исхода уже начатой записи, если она есть
+        S -> DB: SELECT interpretations(K), interpretation_operations(O)
+        alt Успешная запись уже подтверждена
+            DB --> S: ready и исходный снимок метаданных
+            note over S, DB: Нет UPDATE/DELETE готового текста, попытки или резерва
+        else Готовой записи нет, отмена победила
+            S -> S: Запретить публикацию и последующие попытки O
+            S -> DB: BEGIN IMMEDIATE; UPDATE interpretation_operations\nSET state=cancelled, finished_at_us WHERE operation_id=O;\nUPDATE interpretation_attempts SET outcome=cancelled\nдля текущей незавершённой попытки, сохранив метрики; COMMIT
+            DB --> S: Отмена сохранена
+        end
+    end
+    note over S, DB
+При неизвестном commit сначала установить исход новым чтением.
+До подтверждения исхода нельзя объявлять cancelled или ready.
+Ниже показаны подтверждённые записи; отказ записи самого учёта
+остаётся открытым вопросом схемы. Все UPDATE ограничены O или (O,n).
+    end note
+
+    alt Отмена принята
+        opt Gateway поддерживает прерывание активного вызова
+            S -> G: Прервать вызов
+        end
+        S --> B: Ответ на cancel — cancelled
+        S --> A: Результат start(A1) — cancelled
+        S --> B: Результат start(B1) — cancelled
+        note over S, G
+Отмена ожидания не доказывает остановку платного вызова.
+Непрерванная Gateway-задача сохраняется для последующего учёта.
+        end note
+
+        alt Получен поздний ответ/usage или расход уже известен
+            opt Ответ ещё не получен
+                G --> S: Поздний ответ с моделью и nullable-метриками
+            end
+            S -> Budget: Учесть фактический ответ (O,n), освободить остаток
+            Budget -> DB: BEGIN IMMEDIATE; UPDATE interpretation_attempts\nSET полученные поля ответа и tokens_in/out/cost_usd, outcome=cancelled;\ngateway_state=response только для полного ответа с моделью и временем;\nUPDATE admission_reservations SET state=committed, settled_at_us; COMMIT
+            DB --> Budget: Поздние расходы сохранены
+            Budget --> S: Учёт подтверждён
+        else Подтверждено, что генерация не состоялась
+            S -> Budget: cancel неиспользованного резерва (O,n)
+            Budget -> DB: BEGIN IMMEDIATE; UPDATE interpretation_attempts\nSET gateway_state=error, outcome=cancelled WHERE (O,n);\nUPDATE admission_reservations SET state=cancelled, settled_at_us\nWHERE (O,n); COMMIT
+            Budget --> S: Резерв закрыт
+        else Исход провайдера остался неизвестным
+            S -> DB: UPDATE interpretation_attempts\nSET gateway_state=unknown, outcome=cancelled; COMMIT
+            note over Budget, DB
+Известные метрики не стираются; неизвестные остаются NULL.
+Отсутствие ответа не означает нулевой расход.
+Lease/reaper не доказывает, что запрос был бесплатным;
+политика неизвестного расхода остаётся открытой.
+            end note
+        end
+        note over S, DB
+Учёт идемпотентен по (operation_id, attempt_no).
+Поздние метрики сохраняют prompt_id/recipe_version исходной попытки.
+Отсутствующие поздние поля не стирают уже известные метрики.
+INSERT interpretations запрещён; поздний текст не публикуется.
+UPDATE/DELETE ранее готовых разборов не выполняется.
+        end note
+        B -> S: Повторный или запоздалый cancel(B1)
+        S --> B: not_active; новая операция того же K не затронута
+    else Сохранение победило отмену
+        S --> B: Ответ на cancel — not_active
+        S --> A: Результат start(A1) — ready
+        S --> B: Результат start(B1) — ready
+    end
 end
+
+note over S, DB
+Команда и все ожидающие связаны run_id/request_id/target_request_id/O.
+События interpretation_cancel/admission/result — у сервиса,
+llm_call — у Gateway; один переход журналируется один раз.
+Частичная реплика чата хранится вне этих таблиц.
+end note
 @enduml

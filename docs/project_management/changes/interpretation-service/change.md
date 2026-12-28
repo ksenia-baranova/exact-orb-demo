@@ -2,9 +2,9 @@
 {
   "id": "interpretation-service",
   "process_version": "3.1",
-  "status": "ALIGNMENT",
+  "status": "APPROVAL",
   "cycle": 2,
-  "last_event_id": "8e1f10f01a484d4da347928ea0993e57"
+  "last_event_id": "3dc43c7144ff491990d5c22b4023c71c"
 }
 ---
 # interpretation-service
@@ -50,6 +50,7 @@ Handler и будущая agent tool смогут использовать од�
 - [ADR-0006](../../../requirements/decisions/0006-application-orchestrator.md) — владение interpretation pipeline.
 - [ADR-0017](../../../requirements/decisions/0017-calculation-cache-and-chartspec.md) — действующий ключ Interpretation Cache, требующий согласованной ревизии.
 - [Обзор требований](../../../requirements/overview.md), §4.11 «Интерпретация» и §7 «Стоимость и лимиты».
+- [Уточнение Owner о двух попытках](requirements.md#уточнение-owner--повторная-попытка-при-неудаче) от 2026-12-23 @ `9965ee1ca7640aafec916d152ca89214ecb14292` — максимум две генерации на запрос, вторая попытка ожидается в том же вызове.
 - Ответ Owner о модульном порте и отложенном deployment записан в pinned request выше; он принят 2026-12-22.
 
 ## Открытые вопросы

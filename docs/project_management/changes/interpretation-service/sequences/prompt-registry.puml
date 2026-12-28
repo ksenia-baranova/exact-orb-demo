@@ -1,0 +1,71 @@
+@startuml
+title REQ-INTERP-07 — публикация версий в БД и startup PromptRegistry
+hide footbox
+' Requirements: ../requirements.md — REQ-INTERP-07, AS-INTERP-13..15
+' Decision: ../contracts/0044-versioned-prompt-storage.md
+' Storage: ../plans/storage_schema.md; DDL: ../plans/storage_schema.sql
+' Target: docs/sequence_diagrams/interpretation/prompt-registry.puml
+
+actor "Служебная загрузка рецептов" as L
+participant "Composition root / startup" as C
+participant PromptRegistry as R
+database "SQLite через адаптеры" as DB
+
+note over L, DB
+Схема уже подготовлена: prompt_registry/1 -> interpretation/1 -> admission/1.
+Публикация выполняется вне start/cancel; UI и административный API не вводятся.
+recipe_text содержит заголовок и тело шаблона, без данных конкретной карты.
+end note
+
+== Публикация новой версии ==
+L -> L: Проверить структуру и зависимости рецепта;\nV = SHA-256 точных UTF-8 байтов recipe_text
+L -> DB: SELECT prompt_versions WHERE (prompt_id=P, recipe_version=V)
+alt Пара уже существует с тем же содержимым
+    DB --> L: Исходная версия; без UPDATE или REPLACE
+else Новая пара
+    DB --> L: Отсутствует
+    L -> DB: BEGIN IMMEDIATE; INSERT prompts(P, created_at_us)\nON CONFLICT(prompt_id) DO NOTHING;\nINSERT prompt_versions(P,V,recipe_text,created_at_us); COMMIT
+    DB --> L: Опубликованная неизменяемая версия
+end
+note over L, DB
+UPDATE/DELETE и повторный INSERT существующей версии запрещены триггерами.
+Несовпадение содержимого/версии — ошибка, не перезапись.
+Конкурентный duplicate разрешается чтением и сравнением исходной пары.
+Новая версия не обновляет готовые interpretations и работающий PromptRegistry.
+end note
+
+== Инициализация при запуске приложения ==
+C -> R: load(config: request_type -> точная пара P/V)
+R -> DB: BEGIN — согласованный снимок чтения
+loop Выбранные пары и ещё не загруженные версии зависимостей
+    R -> DB: SELECT prompts JOIN prompt_versions\nWHERE точная пара (prompt_id,recipe_version)
+    DB --> R: recipe_text + версия либо отсутствие/ошибка
+    R -> R: Проверить хеш, заголовок, зависимости, forbids/evidence;\nдля natal_aspect max_tokens=3000
+end
+alt Все выбранные рецепты и зависимости корректны
+    R -> DB: COMMIT чтения
+    R -> R: Опубликовать неизменяемый снимок в памяти
+    R --> C: Реестр готов
+else Недоступная БД, отсутствующая версия или повреждённый рецепт
+    R -> DB: Завершить чтение / ROLLBACK, если транзакция открыта
+    R --> C: Типизированная ошибка загрузки
+    note over C, DB: Startup не завершается; нет файлового fallback или другой версии
+end
+
+== Выбор новой версии ==
+L -> DB: Опубликовать P/V2 новой строкой по предыдущему шагу
+DB --> L: V1 и V2 сохранены
+note over C, DB
+Работающий снимок продолжает использовать конфигурацию P/V1.
+Переход на P/V2 — явное изменение конфигурации и следующий startup.
+Начатая операция и обе её попытки сохраняют P/V1.
+Готовый разбор возвращается с исходными метаданными без нового расхода.
+end note
+note over L, DB
+События с корреляцией публикации/startup:
+prompt_version_publish — загрузчик -> БД;
+prompt_registry_load — composition root -> PromptRegistry;
+prompt_registry_read — PromptRegistry -> БД.
+Тело рецепта в события координации не включается.
+end note
+@enduml
