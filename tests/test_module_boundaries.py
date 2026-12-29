@@ -301,6 +301,9 @@ CONTRACT_MODULES: tuple[str, ...] = (
     "exact_orb.calculation.cache",
     "exact_orb.calculation.errors",
     "exact_orb.birth.types",
+    "exact_orb.interpretation.contracts",
+    "exact_orb.interpretation.errors",
+    "exact_orb.interpretation.identity",
     *SESSION_CONTRACT_MODULES,
     *RESEARCH_CONTRACT_MODULES,
 )
