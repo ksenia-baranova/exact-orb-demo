@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class PromptBundle(BaseModel):
@@ -11,3 +11,4 @@ class PromptBundle(BaseModel):
     system: str
     user: str
     recipe_id: str
+    model_config = ConfigDict(frozen=True)

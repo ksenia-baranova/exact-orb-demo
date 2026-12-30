@@ -29,12 +29,7 @@ from .errors import (
     StorageFailedError,
 )
 from .identity import canonical_subject_ref, chart_id, interpretation_identity
-from .prompt_registry import (
-    DuplicatePromptRecipeError,
-    InvalidPromptRecipeError,
-    PromptRegistry,
-    UnknownPromptRecipeError,
-)
+from .prompt_registry import PromptRegistry, UnknownPromptRecipeError
 from .types import PromptBundle
 
 if TYPE_CHECKING:
@@ -63,8 +58,6 @@ __all__ = [
     "CancelledInterpretation",
     "ConfigurationFact",
     "DataSelector",
-    "DuplicatePromptRecipeError",
-    "InvalidPromptRecipeError",
     "GenerationFailedError",
     "GenerationMetadata",
     "InactiveInterpretation",

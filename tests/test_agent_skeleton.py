@@ -10,8 +10,6 @@ from pydantic import ValidationError
 from exact_orb.intent import InterpretationPlan, Planner, UserRequest
 from exact_orb.interpretation import (
     DataSelector,
-    DuplicatePromptRecipeError,
-    InvalidPromptRecipeError,
     PromptBuilder,
     PromptBundle,
     PromptRegistry,
@@ -148,23 +146,13 @@ def test_tool_registry_registers_and_retrieves_tools() -> None:
         registry.register(DummyTool(" "))
 
 
-def test_prompt_registry_registers_and_retrieves_recipes() -> None:
-    registry = PromptRegistry()
-    general = {"blocks": ["base", "rules", "focus.general"]}
-    career = {"blocks": ["base", "rules", "focus.career"]}
-
-    registry.register("natal.general.v1", general)
-    registry.register("natal.career.v1", career)
-
-    assert registry.get("natal.general.v1") is general
-    assert registry.get("natal.career.v1") is career
-
+def test_prompt_registry_is_a_read_only_snapshot() -> None:
+    source = {}
+    registry = PromptRegistry(source)
+    source["later"] = object()
     with pytest.raises(UnknownPromptRecipeError):
-        registry.get("transits.general.v1")
-    with pytest.raises(DuplicatePromptRecipeError):
-        registry.register("natal.general.v1", {})
-    with pytest.raises(InvalidPromptRecipeError):
-        registry.register("\t", {})
+        registry.get("later")
+    assert not hasattr(registry, "register")
 
 
 def test_orchestrator_constructs_and_handle_is_not_implemented() -> None:

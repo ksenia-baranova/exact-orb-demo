@@ -1,47 +1,55 @@
-"""Registry for prompt recipe placeholders."""
+"""Startup-only registry of validated, version-pinned prompt recipes."""
 
-from __future__ import annotations
+from collections.abc import Mapping
+import logging
+from types import MappingProxyType
+from typing import Protocol
 
-from typing import Any
+from .errors import RecipeUnavailableError
+from .recipes import PromptPair, Recipe
 
-
-class UnknownPromptRecipeError(KeyError):
-    """Raised when a requested prompt recipe id is not registered."""
-
-
-class DuplicatePromptRecipeError(ValueError):
-    """Raised when registering a prompt recipe id that is already occupied."""
+_log = logging.getLogger(__name__)
 
 
-class InvalidPromptRecipeError(ValueError):
-    """Raised when registering an empty or blank prompt recipe id."""
+class UnknownPromptRecipeError(RecipeUnavailableError):
+    """The request type has no configured recipe."""
+
+
+class PromptStore(Protocol):
+    async def read_selected(self, pairs: tuple[PromptPair, ...]) -> tuple[
+        tuple[Recipe, tuple[Recipe, ...]], ...
+    ]: ...
 
 
 class PromptRegistry:
-    """Minimal storage for prompt recipe placeholders keyed by id."""
+    """A complete immutable snapshot; construct through the startup loader."""
 
-    def __init__(self) -> None:
-        self._recipes: dict[str, Any] = {}
+    def __init__(self, recipes: Mapping[str, tuple[Recipe, tuple[Recipe, ...]]]):
+        self._recipes = MappingProxyType(dict(recipes))
 
-    def register(self, recipe_id: str, recipe: Any) -> None:
-        """Register a recipe placeholder under a non-empty id."""
-
-        if not recipe_id.strip():
-            raise InvalidPromptRecipeError("prompt recipe id must be a non-empty string")
-        if recipe_id in self._recipes:
-            raise DuplicatePromptRecipeError(
-                f"prompt recipe {recipe_id!r} is already registered"
-            )
-        # The recipe shape and base/rules/focus/style/format semantics are
-        # intentionally left as Any until a dedicated prompt recipe task.
-        self._recipes[recipe_id] = recipe
-
-    def get(self, recipe_id: str) -> Any:
-        """Return a registered recipe placeholder by id."""
-
+    def get(self, request_type: str) -> tuple[Recipe, tuple[Recipe, ...]]:
         try:
-            return self._recipes[recipe_id]
-        except KeyError as exc:
-            raise UnknownPromptRecipeError(
-                f"unknown prompt recipe {recipe_id!r}"
-            ) from exc
+            return self._recipes[request_type]
+        except KeyError:
+            raise UnknownPromptRecipeError("Prompt recipe unavailable") from None
+
+    @classmethod
+    async def load(cls, store: PromptStore, config: Mapping[str, PromptPair]) -> "PromptRegistry":
+        entries = tuple(config.items())
+        if not entries or any(k != "natal_aspect" or p.prompt_id != "natal_aspect" for k, p in entries):
+            raise RecipeUnavailableError("Invalid prompt registry configuration")
+        loaded = await store.read_selected(tuple(p for _, p in entries))
+        return cls({key: value for (key, _), value in zip(entries, loaded, strict=True)})
+
+
+async def build_prompt_registry(store: PromptStore, config: Mapping[str, PromptPair]) -> PromptRegistry:
+    """Composition root for startup. No registry is returned on a failed load."""
+    outcome = "error"
+    try:
+        registry = await PromptRegistry.load(store, config)
+        outcome = "success"
+        return registry
+    finally:
+        _log.info("prompt_registry_load", extra={"initiator": "composition_root",
+                  "recipient": "prompt_registry", "prompt_pairs": tuple(
+                      (p.prompt_id, p.recipe_version) for p in config.values()), "outcome": outcome})
