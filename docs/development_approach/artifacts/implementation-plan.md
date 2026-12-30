@@ -14,6 +14,8 @@
 ```markdown
 # План реализации <change-id>
 
+status: DRAFT
+
 Требования: docs/requirements/current/<…> @ <commit>; requirements.md @ <commit>
 
 ## Подход
