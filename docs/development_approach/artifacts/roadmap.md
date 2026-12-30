@@ -18,6 +18,8 @@
 ````markdown
 # Roadmap <change-id> <название>
 
+status: DRAFT
+
 Старт: <YYYY-MM-DD> · Обновлено: <YYYY-MM-DD>, <TASK-M-…>
 
 ## Оценки
