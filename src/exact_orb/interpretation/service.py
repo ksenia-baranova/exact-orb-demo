@@ -46,8 +46,17 @@ class InterpretationService:
         self, command: StartInterpretation,
     ) -> ReadyInterpretation | CancelledInterpretation:
         identity = interpretation_identity(command)
-        _log.debug("interpretation_lookup", extra={"run_id": command.run_id})
-        record = await self._store.lookup(identity)
+        correlation = {"run_id": command.run_id, "request_id": command.request_id,
+                       "chart_id": identity.chart_id, "request_type": identity.request_type,
+                       "subject_ref": identity.subject_ref.model_dump(by_alias=True)}
+        outcome = "error"
+        try:
+            record = await self._store.lookup(identity)
+            outcome = "hit" if record is not None else "miss"
+        finally:
+            _log.info("interpretation_lookup", extra={**correlation, "outcome": outcome})
         if record is not None:
-            return record.ready()
+            result = record.ready()
+            _log.info("interpretation_result", extra={**correlation, "outcome": "ready"})
+            return result
         return await self._generate(command)
